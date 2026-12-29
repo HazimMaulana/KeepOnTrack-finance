@@ -19,6 +19,7 @@ import {
 import type { AccountItem, UserInfo } from "@/types/finance";
 import { ACCOUNT_CATEGORY_LABELS, formatIDR } from "@/lib/format";
 import { ProviderLogo } from "./ProviderLogos";
+import { SwipeSheet } from "./SwipeSheet";
 
 interface AccountsViewProps {
   accounts: AccountItem[];
@@ -497,58 +498,64 @@ export function AccountsView({
       )}
 
       {/* Join Shared Modal */}
-      {joinOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
-          <div className="w-full max-w-sm bg-white rounded-2xl border border-slate-200 shadow-2xl p-5">
-            <div className="flex items-center justify-between mb-3">
-              <h3 className="text-sm font-semibold text-[#0B1F4B]">
-                Gabung Rekening Bersama
-              </h3>
-              <button
-                onClick={() => setJoinOpen(false)}
-                className="p-1 rounded-md text-slate-400 hover:bg-slate-100 cursor-pointer"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <p className="text-xs text-slate-500 mb-4">
-              Masukkan 8 karakter kode undangan dari pemilik rekening bersama.
-            </p>
-            {joinError && (
-              <div className="mb-3 rounded-lg bg-rose-50 border border-rose-200 px-3 py-2 text-xs text-rose-700">
-                {joinError}
-              </div>
-            )}
-            <form onSubmit={handleJoin} className="space-y-3">
-              <input
-                type="text"
-                required
-                value={inviteCodeInput}
-                onChange={(e) => setInviteCodeInput(e.target.value.toUpperCase())}
-                placeholder="AB12CD34"
-                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-center font-mono text-base font-semibold tracking-widest uppercase outline-none focus:border-[#1D4ED8] focus:ring-2 focus:ring-blue-700/15"
-              />
-              <button
-                type="submit"
-                disabled={joinLoading}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-semibold py-2.5 text-xs cursor-pointer"
-              >
-                {joinLoading ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <ArrowUpRight className="h-3.5 w-3.5" />
-                )}
-                Gabung Sekarang
-              </button>
-            </form>
+      <SwipeSheet
+        open={joinOpen}
+        onClose={() => setJoinOpen(false)}
+        maxWidthClass="sm:max-w-sm"
+      >
+        <div className="p-5 pt-2">
+          <div className="flex items-center justify-between mb-3">
+            <h3 className="text-sm font-semibold text-[#0B1F4B]">
+              Gabung Rekening Bersama
+            </h3>
+            <button
+              onClick={() => setJoinOpen(false)}
+              className="p-1 rounded-md text-slate-400 hover:bg-slate-100 cursor-pointer"
+            >
+              <X className="h-4 w-4" />
+            </button>
           </div>
+          <p className="text-xs text-slate-500 mb-4">
+            Masukkan 8 karakter kode undangan dari pemilik rekening bersama.
+          </p>
+          {joinError && (
+            <div className="mb-3 rounded-lg bg-rose-50 border border-rose-200 px-3 py-2 text-xs text-rose-700">
+              {joinError}
+            </div>
+          )}
+          <form onSubmit={handleJoin} className="space-y-3">
+            <input
+              type="text"
+              required
+              value={inviteCodeInput}
+              onChange={(e) => setInviteCodeInput(e.target.value.toUpperCase())}
+              placeholder="AB12CD34"
+              className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-center font-mono text-base font-semibold tracking-widest uppercase outline-none focus:border-[#1D4ED8] focus:ring-2 focus:ring-blue-700/15"
+            />
+            <button
+              type="submit"
+              disabled={joinLoading}
+              className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-semibold py-2.5 text-xs cursor-pointer"
+            >
+              {joinLoading ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <ArrowUpRight className="h-3.5 w-3.5" />
+              )}
+              Gabung Sekarang
+            </button>
+          </form>
         </div>
-      )}
+      </SwipeSheet>
 
       {/* Manage Members Modal */}
-      {memberModalAcc && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
-          <div className="w-full max-w-md bg-white rounded-2xl border border-slate-200 shadow-2xl p-5">
+      <SwipeSheet
+        open={Boolean(memberModalAcc)}
+        onClose={() => setMemberModalAcc(null)}
+        maxWidthClass="sm:max-w-md"
+      >
+        {memberModalAcc && (
+          <div className="p-5 pt-2">
             <div className="flex items-center justify-between mb-4">
               <div>
                 <h3 className="text-sm font-semibold text-[#0B1F4B]">Kelola Anggota</h3>
@@ -639,8 +646,8 @@ export function AccountsView({
               ))}
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </SwipeSheet>
     </div>
   );
 }

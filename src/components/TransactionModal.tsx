@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { X, Loader2 } from "lucide-react";
 import type { AccountItem, CategoryItem, TransactionItem } from "@/types/finance";
+import { SwipeSheet } from "./SwipeSheet";
 
 interface TransactionModalProps {
   open: boolean;
@@ -118,19 +119,18 @@ export function TransactionModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/40 p-0 sm:p-4">
-      <div className="w-full sm:max-w-lg bg-white rounded-t-xl sm:rounded-xl border border-slate-200 shadow-2xl max-h-[92vh] overflow-y-auto">
-        <div className="sticky top-0 bg-white px-5 py-4 border-b border-slate-200 flex items-center justify-between z-10">
-          <h3 className="text-sm font-semibold text-[#0B1F4B]">
-            {editingTx ? "Edit Transaksi" : "Catat Transaksi Baru"}
-          </h3>
-          <button
-            onClick={onClose}
-            className="p-1 rounded-md text-slate-400 hover:bg-slate-100 cursor-pointer"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
+    <SwipeSheet open={open} onClose={onClose} maxWidthClass="sm:max-w-lg">
+      <div className="bg-white px-5 pb-3 pt-1 border-b border-slate-200 flex items-center justify-between">
+        <h3 className="text-sm font-semibold text-[#0B1F4B]">
+          {editingTx ? "Edit Transaksi" : "Catat Transaksi Baru"}
+        </h3>
+        <button
+          onClick={onClose}
+          className="p-1 rounded-md text-slate-400 hover:bg-slate-100 cursor-pointer"
+        >
+          <X className="h-4 w-4" />
+        </button>
+      </div>
 
         <form onSubmit={handleSubmit} className="p-5 space-y-4">
           {/* Segmented Type Control */}
@@ -310,7 +310,6 @@ export function TransactionModal({
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </SwipeSheet>
   );
 }

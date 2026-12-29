@@ -279,7 +279,7 @@ export function TransactionsView({
                 </button>
 
                 {expanded && (
-                  <div className="px-4 py-3.5 bg-[#f8fafc] border-t border-slate-100 space-y-3">
+                  <div className="px-4 py-3.5 bg-[#f8fafc] border-t border-slate-100 space-y-3 animate-expand-in">
                     <div className="grid grid-cols-2 gap-x-4 gap-y-2.5 text-xs">
                       <div>
                         <p className="text-[10px] font-medium uppercase tracking-wider text-slate-400">

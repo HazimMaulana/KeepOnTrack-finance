@@ -292,7 +292,7 @@ export function ReportsView({
                         </button>
 
                         {expanded && (
-                          <div className="px-4 py-3.5 bg-[#f8fafc] border-t border-slate-100 grid grid-cols-2 gap-x-4 gap-y-2.5 text-xs">
+                          <div className="px-4 py-3.5 bg-[#f8fafc] border-t border-slate-100 grid grid-cols-2 gap-x-4 gap-y-2.5 text-xs animate-expand-in">
                             <div>
                               <p className="text-[10px] font-medium uppercase tracking-wider text-slate-400">
                                 Rekening

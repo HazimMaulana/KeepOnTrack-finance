@@ -9,6 +9,7 @@ import {
   ProviderLogo,
   type ProviderPreset,
 } from "./ProviderLogos";
+import { SwipeSheet } from "./SwipeSheet";
 
 const COLOR_OPTIONS = [
   "#0B1F4B",
@@ -126,27 +127,26 @@ export function AccountModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/40 p-0 sm:p-4">
-      <div className="w-full sm:max-w-lg bg-white rounded-t-2xl sm:rounded-2xl border border-slate-200 shadow-2xl max-h-[92vh] overflow-y-auto">
-        <div className="sticky top-0 bg-white px-5 py-4 border-b border-slate-200 flex items-center justify-between z-10">
-          <div className="flex items-center gap-2.5">
-            <ProviderLogo icon={icon} size="sm" />
-            <div>
-              <h3 className="text-sm font-semibold text-[#0B1F4B]">
-                {editingAccount ? "Edit Rekening" : "Tambah Rekening Baru"}
-              </h3>
-              <p className="text-[11px] text-slate-500">
-                Pilih bank, bank digital, e-wallet, atau dompet tunai
-              </p>
-            </div>
+    <SwipeSheet open={open} onClose={onClose} maxWidthClass="sm:max-w-lg">
+      <div className="bg-white px-5 pb-3 pt-1 border-b border-slate-200 flex items-center justify-between">
+        <div className="flex items-center gap-2.5">
+          <ProviderLogo icon={icon} size="sm" />
+          <div>
+            <h3 className="text-sm font-semibold text-[#0B1F4B]">
+              {editingAccount ? "Edit Rekening" : "Tambah Rekening Baru"}
+            </h3>
+            <p className="text-[11px] text-slate-500">
+              Pilih bank, bank digital, e-wallet, atau dompet tunai
+            </p>
           </div>
-          <button
-            onClick={onClose}
-            className="p-1 rounded-md text-slate-400 hover:bg-slate-100 cursor-pointer"
-          >
-            <X className="h-4 w-4" />
-          </button>
         </div>
+        <button
+          onClick={onClose}
+          className="p-1 rounded-md text-slate-400 hover:bg-slate-100 cursor-pointer"
+        >
+          <X className="h-4 w-4" />
+        </button>
+      </div>
 
         <form onSubmit={handleSubmit} className="p-5 space-y-4">
           {error && (
@@ -331,7 +331,6 @@ export function AccountModal({
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </SwipeSheet>
   );
 }

@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import {
-  Plus,
   ArrowUpRight,
   ArrowDownLeft,
   ArrowLeftRight,
@@ -41,7 +40,6 @@ export function DashboardView({
   accounts,
   transactions,
   analytics,
-  onAddTransaction,
   onNavigate,
 }: DashboardViewProps) {
   const [hideBalance, setHideBalance] = useState(false);
@@ -96,57 +94,10 @@ export function DashboardView({
           </svg>
 
           <div className="relative z-10 flex flex-col justify-between h-full gap-6">
-            {/* Top Bar: Scope Switcher + Privacy Eye */}
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="inline-flex items-center rounded-xl bg-white/10 border border-white/15 p-1 backdrop-blur-xs">
-                {(
-                  [
-                    ["ALL", "Semua"],
-                    ["PERSONAL", "Pribadi"],
-                    ["SHARED", "Bersama"],
-                  ] as const
-                ).map(([key, label]) => {
-                  const active = scope === key;
-                  return (
-                    <button
-                      key={key}
-                      type="button"
-                      onClick={() => setScope(key)}
-                      className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                        active
-                          ? "bg-white text-[#0B1F4B] shadow-xs"
-                          : "text-blue-100 hover:text-white"
-                      }`}
-                    >
-                      {label}
-                    </button>
-                  );
-                })}
-              </div>
+            {/* Balance Header + Eye Button on Far Right of Balance (M-Banking Style) */}
 
-              <button
-                type="button"
-                onClick={() => setHideBalance((prev) => !prev)}
-                title={hideBalance ? "Tampilkan saldo" : "Sembunyikan saldo"}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 px-3 py-1.5 text-xs font-medium text-blue-50 transition cursor-pointer"
-              >
-                {hideBalance ? (
-                  <>
-                    <Eye className="h-3.5 w-3.5" />
-                    <span>Tampilkan</span>
-                  </>
-                ) : (
-                  <>
-                    <EyeOff className="h-3.5 w-3.5" />
-                    <span>Sembunyikan</span>
-                  </>
-                )}
-              </button>
-            </div>
-
-            {/* Balance Figure + Quick Actions */}
-            <div className="flex flex-wrap items-end justify-between gap-4">
-              <div>
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
                 <p className="text-xs font-medium text-blue-200">
                   {scope === "PERSONAL"
                     ? "Total Saldo Rekening Pribadi"
@@ -154,9 +105,35 @@ export function DashboardView({
                     ? "Total Saldo Rekening Bersama"
                     : "Total Saldo Tercatat"}
                 </p>
-                <h1 className="text-3xl sm:text-[40px] font-semibold tracking-[-0.025em] leading-tight font-mono-num mt-1">
+                {scope !== "ALL" && (
+                  <button
+                    type="button"
+                    onClick={() => setScope("ALL")}
+                    className="text-[11px] font-medium text-sky-200 hover:text-white underline underline-offset-2 cursor-pointer"
+                  >
+                    Lihat semua
+                  </button>
+                )}
+              </div>
+
+              <div className="flex items-center justify-between gap-3">
+                <h1 className="text-3xl sm:text-[40px] font-semibold tracking-[-0.025em] leading-tight font-mono-num truncate">
                   {masked(displayedBalance)}
                 </h1>
+                <button
+                  type="button"
+                  onClick={() => setHideBalance((prev) => !prev)}
+                  aria-label={hideBalance ? "Tampilkan saldo" : "Sembunyikan saldo"}
+                  title={hideBalance ? "Tampilkan saldo" : "Sembunyikan saldo"}
+                  className="h-10 w-10 rounded-full bg-white/15 hover:bg-white/25 active:scale-95 border border-white/20 flex items-center justify-center text-white shrink-0 transition cursor-pointer"
+                >
+                  {hideBalance ? (
+                    <Eye className="h-4 w-4" />
+                  ) : (
+                    <EyeOff className="h-4 w-4" />
+                  )}
+                </button>
+              </div>
                 <p className="text-xs text-blue-200/90 mt-1">
                   Dari {displayedAccountsCount} rekening aktif • Arus kas bersih bulan ini{" "}
                   <span className="font-semibold text-white font-mono-num">
@@ -169,34 +146,6 @@ export function DashboardView({
                 </p>
               </div>
 
-              {/* Direct Quick Actions */}
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => onAddTransaction("EXPENSE")}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-white hover:bg-blue-50 text-[#0B1F4B] font-semibold text-xs px-3.5 py-2.5 shadow-sm transition active:scale-[0.97] cursor-pointer"
-                >
-                  <Plus className="h-3.5 w-3.5 text-[#1D4ED8]" />
-                  Pengeluaran
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onAddTransaction("INCOME")}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 text-white font-semibold text-xs px-3.5 py-2.5 transition active:scale-[0.97] cursor-pointer"
-                >
-                  <ArrowDownLeft className="h-3.5 w-3.5 text-sky-200" />
-                  Pemasukan
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onAddTransaction("TRANSFER")}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-blue-50 font-semibold text-xs px-3 py-2.5 transition active:scale-[0.97] cursor-pointer"
-                >
-                  <ArrowLeftRight className="h-3.5 w-3.5" />
-                  Transfer
-                </button>
-              </div>
-            </div>
 
             {/* Interactive Split Cards + Proportion Bar */}
             <div className="space-y-2.5 pt-3 border-t border-white/15">
@@ -537,7 +486,7 @@ export function DashboardView({
                   </button>
 
                   {expanded && (
-                    <div className="px-4 py-3 bg-[#f8fafc] border-t border-slate-100 grid grid-cols-2 gap-x-4 gap-y-2.5 text-xs">
+                    <div className="px-4 py-3 bg-[#f8fafc] border-t border-slate-100 grid grid-cols-2 gap-x-4 gap-y-2.5 text-xs animate-expand-in">
                       <div>
                         <p className="text-[10px] font-medium uppercase tracking-wider text-slate-400">
                           Kategori

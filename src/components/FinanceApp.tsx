@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import {
   LayoutGrid,
   Wallet,
@@ -32,6 +32,7 @@ import { ReportsView } from "./ReportsView";
 import { TransactionModal } from "./TransactionModal";
 import { AccountModal } from "./AccountModal";
 import { CategoryModal } from "./CategoryModal";
+import { SwipeSheet } from "./SwipeSheet";
 
 type NavTab = "dashboard" | "accounts" | "transactions" | "analytics" | "reports";
 
@@ -81,6 +82,10 @@ export function FinanceApp({ initialUser }: { initialUser: UserInfo | null }) {
   const [profileSaving, setProfileSaving] = useState(false);
   const [profileError, setProfileError] = useState("");
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+  const [holdingTab, setHoldingTab] = useState<NavTab | null>(null);
+  const [refreshToast, setRefreshToast] = useState<string | null>(null);
+  const holdTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const didHoldRefreshRef = useRef(false);
 
   useEffect(() => {
     const handler = (e: Event) => {
@@ -174,6 +179,43 @@ export function FinanceApp({ initialUser }: { initialUser: UserInfo | null }) {
     } finally {
       setProfileSaving(false);
     }
+  }
+
+  const triggerHoldRefresh = useCallback(async () => {
+    didHoldRefreshRef.current = true;
+    setHoldingTab(null);
+    if (typeof navigator !== "undefined" && "vibrate" in navigator) {
+      navigator.vibrate(18);
+    }
+    setRefreshToast("Memperbarui data...");
+    await loadAllData();
+    setRefreshToast("Data berhasil diperbarui");
+    setTimeout(() => setRefreshToast(null), 1600);
+  }, [loadAllData]);
+
+  function handleNavPointerDown(tab: NavTab) {
+    didHoldRefreshRef.current = false;
+    setHoldingTab(tab);
+    if (holdTimerRef.current) clearTimeout(holdTimerRef.current);
+    holdTimerRef.current = setTimeout(() => {
+      triggerHoldRefresh();
+    }, 520);
+  }
+
+  function handleNavPointerEnd() {
+    if (holdTimerRef.current) {
+      clearTimeout(holdTimerRef.current);
+      holdTimerRef.current = null;
+    }
+    setHoldingTab(null);
+  }
+
+  function handleNavClick(tab: NavTab) {
+    if (didHoldRefreshRef.current) {
+      didHoldRefreshRef.current = false;
+      return;
+    }
+    setActiveTab(tab);
   }
 
   if (!user) {
@@ -271,7 +313,20 @@ export function FinanceApp({ initialUser }: { initialUser: UserInfo | null }) {
       </aside>
 
       {/* Main Content */}
-      <div className="flex-1 lg:pl-60 flex flex-col min-h-screen pb-20 lg:pb-10">
+      <div className="flex-1 lg:pl-60 flex flex-col min-h-screen pb-28 lg:pb-10">
+        {/* Hold-to-Refresh Floating Toast */}
+        {refreshToast && (
+          <div className="fixed top-16 left-1/2 z-50 animate-toast-in">
+            <div className="inline-flex items-center gap-2 rounded-full bg-[#0B1F4B] text-white px-4 py-2 text-xs font-medium shadow-xl border border-white/10">
+              <RefreshCw
+                className={`h-3.5 w-3.5 text-sky-300 ${
+                  refreshing ? "animate-spin" : ""
+                }`}
+              />
+              <span>{refreshToast}</span>
+            </div>
+          </div>
+        )}
         {/* Top Bar */}
         <header className="sticky top-0 z-20 h-14 bg-white border-b border-slate-200 px-4 sm:px-8 flex items-center justify-between gap-3">
           <div className="lg:hidden">
@@ -325,72 +380,74 @@ export function FinanceApp({ initialUser }: { initialUser: UserInfo | null }) {
         </header>
 
         <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-8 py-6">
-          {activeTab === "dashboard" && (
-            <DashboardView
-              accounts={accounts}
-              transactions={transactions}
-              analytics={analytics}
-              onAddTransaction={(t) => {
-                setEditingTx(null);
-                setTxDefaultType(t || "EXPENSE");
-                setTxModalOpen(true);
-              }}
-              onNavigate={(tab) => setActiveTab(tab)}
-            />
-          )}
+          <div key={activeTab} className="animate-page-enter">
+            {activeTab === "dashboard" && (
+              <DashboardView
+                accounts={accounts}
+                transactions={transactions}
+                analytics={analytics}
+                onAddTransaction={(t) => {
+                  setEditingTx(null);
+                  setTxDefaultType(t || "EXPENSE");
+                  setTxModalOpen(true);
+                }}
+                onNavigate={(tab) => setActiveTab(tab)}
+              />
+            )}
 
-          {activeTab === "accounts" && (
-            <AccountsView
-              accounts={accounts}
-              currentUser={user}
-              onAddAccount={() => {
-                setEditingAccount(null);
-                setAccModalOpen(true);
-              }}
-              onEditAccount={(acc) => {
-                setEditingAccount(acc);
-                setAccModalOpen(true);
-              }}
-              onRefresh={loadAllData}
-            />
-          )}
+            {activeTab === "accounts" && (
+              <AccountsView
+                accounts={accounts}
+                currentUser={user}
+                onAddAccount={() => {
+                  setEditingAccount(null);
+                  setAccModalOpen(true);
+                }}
+                onEditAccount={(acc) => {
+                  setEditingAccount(acc);
+                  setAccModalOpen(true);
+                }}
+                onRefresh={loadAllData}
+              />
+            )}
 
-          {activeTab === "transactions" && (
-            <TransactionsView
-              transactions={transactions}
-              accounts={accounts}
-              categories={categories}
-              selectedMonth={selectedMonth}
-              onMonthChange={setSelectedMonth}
-              onAddTransaction={() => {
-                setEditingTx(null);
-                setTxDefaultType("EXPENSE");
-                setTxModalOpen(true);
-              }}
-              onEditTransaction={(tx) => {
-                setEditingTx(tx);
-                setTxModalOpen(true);
-              }}
-              onManageCategories={() => setCatModalOpen(true)}
-              onRefresh={loadAllData}
-            />
-          )}
+            {activeTab === "transactions" && (
+              <TransactionsView
+                transactions={transactions}
+                accounts={accounts}
+                categories={categories}
+                selectedMonth={selectedMonth}
+                onMonthChange={setSelectedMonth}
+                onAddTransaction={() => {
+                  setEditingTx(null);
+                  setTxDefaultType("EXPENSE");
+                  setTxModalOpen(true);
+                }}
+                onEditTransaction={(tx) => {
+                  setEditingTx(tx);
+                  setTxModalOpen(true);
+                }}
+                onManageCategories={() => setCatModalOpen(true)}
+                onRefresh={loadAllData}
+              />
+            )}
 
-          {activeTab === "analytics" && (
-            <AnalyticsView
-              accounts={accounts}
-              selectedMonth={selectedMonth}
-              onMonthChange={setSelectedMonth}
-            />
-          )}
+            {activeTab === "analytics" && (
+              <AnalyticsView
+                accounts={accounts}
+                selectedMonth={selectedMonth}
+                onMonthChange={setSelectedMonth}
+              />
+            )}
 
-          {activeTab === "reports" && (
-            <ReportsView
-              accounts={accounts}
-              selectedMonth={selectedMonth}
-              onMonthChange={setSelectedMonth}
-            />
-          )}
+            {activeTab === "reports" && (
+              <ReportsView
+                accounts={accounts}
+                selectedMonth={selectedMonth}
+                onMonthChange={setSelectedMonth}
+              />
+            )}
+          </div>
         </main>
       </div>
 
@@ -402,26 +459,56 @@ export function FinanceApp({ initialUser }: { initialUser: UserInfo | null }) {
           setTxModalOpen(true);
         }}
         aria-label="Catat transaksi baru"
-        className="lg:hidden fixed right-4 bottom-18 z-30 h-12 w-12 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] text-white border border-blue-800 shadow-md flex items-center justify-center active:scale-95 transition"
+        className="lg:hidden fixed right-4 bottom-24 z-30 h-14 w-14 rounded-2xl bg-[#1D4ED8] hover:bg-[#1E40AF] text-white shadow-lg shadow-blue-900/25 flex items-center justify-center active:scale-90 transition-transform"
       >
-        <Plus className="h-5 w-5" />
+        <Plus className="h-6 w-6" />
       </button>
 
-      {/* Mobile Bottom Nav */}
-      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 px-1 py-1 grid grid-cols-5">
+      {/* Mobile Bottom Nav — Taller + Hold any button to Refresh */}
+      <nav
+        aria-label="Navigasi utama"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 px-2 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] grid grid-cols-5 shadow-[0_-4px_20px_rgba(15,23,42,0.04)]"
+      >
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           const active = activeTab === item.id;
+          const isHolding = holdingTab === item.id;
           return (
             <button
               key={item.id}
-              onClick={() => setActiveTab(item.id)}
-              className={`flex flex-col items-center justify-center py-1.5 rounded-lg transition ${
+              type="button"
+              onPointerDown={() => handleNavPointerDown(item.id)}
+              onPointerUp={handleNavPointerEnd}
+              onPointerLeave={handleNavPointerEnd}
+              onPointerCancel={handleNavPointerEnd}
+              onContextMenu={(e) => e.preventDefault()}
+              onClick={() => handleNavClick(item.id)}
+              title="Tahan untuk refresh data"
+              className={`relative flex flex-col items-center justify-center min-h-[56px] rounded-xl transition-all select-none touch-manipulation ${
                 active ? "text-[#1D4ED8]" : "text-slate-400"
-              }`}
+              } ${isHolding ? "animate-hold-pulse bg-blue-50/90 text-[#1D4ED8]" : "active:scale-95"}`}
             >
-              <Icon className="h-4 w-4" />
-              <span className="text-[10px] font-medium mt-0.5">{item.shortLabel}</span>
+              {active && (
+                <span className="absolute top-0.5 h-1 w-6 rounded-full bg-[#1D4ED8] transition-all" />
+              )}
+              <div className="relative flex items-center justify-center">
+                {isHolding ? (
+                  <RefreshCw className="h-5 w-5 animate-spin text-[#1D4ED8]" />
+                ) : (
+                  <Icon
+                    className={`h-5 w-5 transition-transform duration-200 ${
+                      active ? "scale-110" : ""
+                    }`}
+                  />
+                )}
+              </div>
+              <span
+                className={`text-[11px] mt-1 leading-none ${
+                  active ? "font-semibold" : "font-medium"
+                }`}
+              >
+                {isHolding ? "Refresh..." : item.shortLabel}
+              </span>
             </button>
           );
         })}
@@ -459,87 +546,89 @@ export function FinanceApp({ initialUser }: { initialUser: UserInfo | null }) {
       />
 
       {/* Profile Edit Modal */}
-      {profileModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
-          <div className="w-full max-w-sm bg-white rounded-2xl border border-slate-200 shadow-2xl p-5">
-            <div className="flex items-center justify-between mb-4">
-              <div>
-                <h3 className="text-sm font-semibold text-[#0B1F4B]">Edit Profil</h3>
-                <p className="text-[11px] text-slate-500">@{user.username}</p>
-              </div>
-              <button
-                onClick={() => setProfileModalOpen(false)}
-                className="p-1 rounded-md text-slate-400 hover:bg-slate-100 cursor-pointer"
-              >
-                <X className="h-4 w-4" />
-              </button>
+      <SwipeSheet
+        open={profileModalOpen}
+        onClose={() => setProfileModalOpen(false)}
+        maxWidthClass="sm:max-w-sm"
+      >
+        <div className="p-5 pt-2">
+          <div className="flex items-center justify-between mb-4">
+            <div>
+              <h3 className="text-sm font-semibold text-[#0B1F4B]">Edit Profil</h3>
+              <p className="text-[11px] text-slate-500">@{user.username}</p>
+            </div>
+            <button
+              onClick={() => setProfileModalOpen(false)}
+              className="p-1 rounded-md text-slate-400 hover:bg-slate-100 cursor-pointer"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+
+          {profileError && (
+            <div className="mb-3 rounded-lg bg-rose-50 border border-rose-200 px-3 py-2 text-xs text-rose-700">
+              {profileError}
+            </div>
+          )}
+
+          <form onSubmit={handleSaveProfile} className="space-y-4">
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                Nama Tampilan
+              </label>
+              <input
+                type="text"
+                required
+                minLength={2}
+                maxLength={50}
+                value={profileName}
+                onChange={(e) => setProfileName(e.target.value)}
+                placeholder="Nama Anda"
+                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs outline-none focus:border-[#1D4ED8]"
+              />
             </div>
 
-            {profileError && (
-              <div className="mb-3 rounded-lg bg-rose-50 border border-rose-200 px-3 py-2 text-xs text-rose-700">
-                {profileError}
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                Warna Avatar
+              </label>
+              <div className="flex items-center gap-2">
+                {["#0B1F4B", "#1D4ED8", "#0284C7", "#0F766E", "#4C3494", "#EA580C"].map(
+                  (c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      onClick={() => setProfileColor(c)}
+                      className={`h-6 w-6 rounded-md transition cursor-pointer ${
+                        profileColor === c ? "ring-2 ring-offset-2 ring-[#1D4ED8]" : ""
+                      }`}
+                      style={{ backgroundColor: c }}
+                    />
+                  )
+                )}
               </div>
-            )}
+            </div>
 
-            <form onSubmit={handleSaveProfile} className="space-y-4">
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1.5">
-                  Nama Tampilan
-                </label>
-                <input
-                  type="text"
-                  required
-                  minLength={2}
-                  maxLength={50}
-                  value={profileName}
-                  onChange={(e) => setProfileName(e.target.value)}
-                  placeholder="Nama Anda"
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs outline-none focus:border-[#1D4ED8]"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1.5">
-                  Warna Avatar
-                </label>
-                <div className="flex items-center gap-2">
-                  {["#0B1F4B", "#1D4ED8", "#0284C7", "#0F766E", "#4C3494", "#EA580C"].map(
-                    (c) => (
-                      <button
-                        key={c}
-                        type="button"
-                        onClick={() => setProfileColor(c)}
-                        className={`h-6 w-6 rounded-md transition cursor-pointer ${
-                          profileColor === c ? "ring-2 ring-offset-2 ring-[#1D4ED8]" : ""
-                        }`}
-                        style={{ backgroundColor: c }}
-                      />
-                    )
-                  )}
-                </div>
-              </div>
-
-              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => setProfileModalOpen(false)}
-                  className="px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  disabled={profileSaving}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-semibold disabled:opacity-60 cursor-pointer"
-                >
-                  {profileSaving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                  Simpan
-                </button>
-              </div>
-            </form>
-          </div>
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setProfileModalOpen(false)}
+                className="px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                disabled={profileSaving}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-semibold disabled:opacity-60 cursor-pointer"
+              >
+                {profileSaving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                Simpan
+              </button>
+            </div>
+          </form>
         </div>
-      )}
+      </SwipeSheet>
     </div>
   );
 }
