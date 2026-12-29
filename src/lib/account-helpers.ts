@@ -23,10 +23,10 @@ export async function getAccountWithAccess(accountId: string, userId: string) {
       ],
     },
     include: {
-      owner: { select: { id: true, name: true, email: true, avatarColor: true } },
+      owner: { select: { id: true, name: true, username: true, avatarColor: true } },
       members: {
         include: {
-          user: { select: { id: true, name: true, email: true, avatarColor: true } },
+          user: { select: { id: true, name: true, username: true, avatarColor: true } },
         },
       },
     },

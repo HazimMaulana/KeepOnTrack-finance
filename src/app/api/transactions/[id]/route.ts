@@ -76,7 +76,7 @@ export async function PATCH(
       account: { select: { id: true, name: true, type: true, color: true, category: true } },
       toAccount: { select: { id: true, name: true, type: true, color: true, category: true } },
       category: { select: { id: true, name: true, type: true, icon: true, color: true } },
-      createdBy: { select: { id: true, name: true, email: true, avatarColor: true } },
+      createdBy: { select: { id: true, name: true, username: true, avatarColor: true } },
     },
   });
 

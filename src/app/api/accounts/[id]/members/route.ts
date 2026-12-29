@@ -5,7 +5,7 @@ import { getSessionUser } from "@/lib/auth";
 import { getAccountWithAccess } from "@/lib/account-helpers";
 
 const addMemberSchema = z.object({
-  email: z.string().trim().email("Email tidak valid").toLowerCase(),
+  username: z.string().trim().min(1, "Username wajib diisi").toLowerCase(),
   role: z.enum(["EDITOR", "VIEWER"]).default("EDITOR"),
 });
 
@@ -46,11 +46,11 @@ export async function POST(
   }
 
   const targetUser = await prisma.user.findUnique({
-    where: { email: parsed.data.email },
+    where: { username: parsed.data.username },
   });
   if (!targetUser) {
     return NextResponse.json(
-      { error: "Pengguna dengan email tersebut belum terdaftar di aplikasi" },
+      { error: "Pengguna dengan username tersebut belum terdaftar di aplikasi" },
       { status: 404 }
     );
   }
@@ -74,7 +74,7 @@ export async function POST(
       role: parsed.data.role,
     },
     include: {
-      user: { select: { id: true, name: true, email: true, avatarColor: true } },
+      user: { select: { id: true, name: true, username: true, avatarColor: true } },
     },
   });
 

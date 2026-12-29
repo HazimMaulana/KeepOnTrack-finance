@@ -4,15 +4,26 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { createSessionToken, setSessionCookie } from "@/lib/auth";
 import { ensureDefaultCategories } from "@/lib/default-categories";
+import { ensureSeededUsers } from "@/lib/seed-users";
 
 const registerSchema = z.object({
-  name: z.string().trim().min(2, "Nama minimal 2 karakter").max(60),
-  email: z.string().trim().email("Format email tidak valid").toLowerCase(),
+  username: z
+    .string()
+    .trim()
+    .min(3, "Username minimal 3 karakter")
+    .max(30, "Username maksimal 30 karakter")
+    .regex(
+      /^[a-zA-Z0-9._-]+$/,
+      "Username hanya boleh huruf, angka, titik, garis bawah, atau strip"
+    )
+    .toLowerCase(),
   password: z.string().min(6, "Kata sandi minimal 6 karakter").max(100),
 });
 
 export async function POST(req: Request) {
   try {
+    await ensureSeededUsers();
+
     const body = await req.json();
     const parsed = registerSchema.safeParse(body);
     if (!parsed.success) {
@@ -22,12 +33,12 @@ export async function POST(req: Request) {
       );
     }
 
-    const { name, email, password } = parsed.data;
+    const { username, password } = parsed.data;
 
-    const existing = await prisma.user.findUnique({ where: { email } });
+    const existing = await prisma.user.findUnique({ where: { username } });
     if (existing) {
       return NextResponse.json(
-        { error: "Email sudah terdaftar. Silakan masuk." },
+        { error: "Username sudah digunakan. Silakan pilih username lain." },
         { status: 409 }
       );
     }
@@ -35,13 +46,13 @@ export async function POST(req: Request) {
     await ensureDefaultCategories();
 
     const passwordHash = await bcrypt.hash(password, 10);
-    const colors = ["#1d4ed8", "#2563eb", "#0284c7", "#0369a1", "#4f46e5"];
+    const colors = ["#0B1F4B", "#1D4ED8", "#0284C7", "#0369A1", "#0F766E"];
     const avatarColor = colors[Math.floor(Math.random() * colors.length)];
 
     const user = await prisma.user.create({
       data: {
-        name,
-        email,
+        name: username,
+        username,
         passwordHash,
         avatarColor,
         ownedAccounts: {
@@ -50,7 +61,7 @@ export async function POST(req: Request) {
             type: "PERSONAL",
             category: "CASH",
             initialBalance: 0,
-            color: "#2563eb",
+            color: "#1D4ED8",
             icon: "wallet",
             description: "Rekening pencatatan pribadi utama",
           },
@@ -59,14 +70,14 @@ export async function POST(req: Request) {
       select: {
         id: true,
         name: true,
-        email: true,
+        username: true,
         avatarColor: true,
       },
     });
 
     const token = await createSessionToken({
       userId: user.id,
-      email: user.email,
+      username: user.username,
       name: user.name,
     });
     await setSessionCookie(token);

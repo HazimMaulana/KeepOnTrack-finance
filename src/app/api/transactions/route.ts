@@ -98,7 +98,7 @@ export async function GET(req: Request) {
           select: { id: true, name: true, type: true, icon: true, color: true },
         },
         createdBy: {
-          select: { id: true, name: true, email: true, avatarColor: true },
+          select: { id: true, name: true, username: true, avatarColor: true },
         },
       },
       orderBy: [{ date: "desc" }, { createdAt: "desc" }],
@@ -188,7 +188,7 @@ export async function POST(req: Request) {
           select: { id: true, name: true, type: true, icon: true, color: true },
         },
         createdBy: {
-          select: { id: true, name: true, email: true, avatarColor: true },
+          select: { id: true, name: true, username: true, avatarColor: true },
         },
       },
     });

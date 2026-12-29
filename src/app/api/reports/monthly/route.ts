@@ -47,7 +47,7 @@ export async function GET(req: Request) {
       account: { select: { id: true, name: true, type: true, color: true } },
       toAccount: { select: { id: true, name: true, type: true, color: true } },
       category: { select: { id: true, name: true, type: true, color: true, icon: true } },
-      createdBy: { select: { id: true, name: true, email: true } },
+      createdBy: { select: { id: true, name: true, username: true } },
     },
     orderBy: [{ date: "asc" }, { createdAt: "asc" }],
   });

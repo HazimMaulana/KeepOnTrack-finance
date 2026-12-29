@@ -43,7 +43,7 @@ export function AccountsView({
   const [joinError, setJoinError] = useState("");
 
   const [memberModalAcc, setMemberModalAcc] = useState<AccountItem | null>(null);
-  const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteUsername, setInviteUsername] = useState("");
   const [inviteRole, setInviteRole] = useState<"EDITOR" | "VIEWER">("EDITOR");
   const [inviteLoading, setInviteLoading] = useState(false);
   const [inviteMsg, setInviteMsg] = useState("");
@@ -124,14 +124,14 @@ export function AccountsView({
       const res = await fetch(`/api/accounts/${memberModalAcc.id}/members`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: inviteEmail, role: inviteRole }),
+        body: JSON.stringify({ username: inviteUsername, role: inviteRole }),
       });
       const data = await res.json();
       if (!res.ok) {
         setInviteMsg(data.error || "Gagal mengundang anggota");
         return;
       }
-      setInviteEmail("");
+      setInviteUsername("");
       setInviteMsg("Anggota berhasil ditambahkan.");
       onRefresh();
       setMemberModalAcc(null);
@@ -570,15 +570,15 @@ export function AccountsView({
 
             <form onSubmit={handleInviteMember} className="space-y-2.5 mb-5">
               <label className="block text-xs font-medium text-slate-700">
-                Undang via email terdaftar
+                Undang via username terdaftar
               </label>
               <div className="flex gap-2">
                 <input
-                  type="email"
+                  type="text"
                   required
-                  value={inviteEmail}
-                  onChange={(e) => setInviteEmail(e.target.value)}
-                  placeholder="email@pasangan.com"
+                  value={inviteUsername}
+                  onChange={(e) => setInviteUsername(e.target.value)}
+                  placeholder="username pasangan/anggota"
                   className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-xs outline-none focus:border-[#1D4ED8]"
                 />
                 <select
@@ -623,7 +623,7 @@ export function AccountsView({
                     <div>
                       <p className="text-xs font-semibold text-slate-800">{m.user.name}</p>
                       <p className="text-[11px] text-slate-400">
-                        {m.user.email} • {m.role}
+                        @{m.user.username} • {m.role}
                       </p>
                     </div>
                   </div>

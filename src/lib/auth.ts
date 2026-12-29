@@ -12,7 +12,7 @@ function getJwtSecret() {
 
 export interface SessionPayload {
   userId: string;
-  email: string;
+  username: string;
   name: string;
 }
 
@@ -29,14 +29,21 @@ export async function verifySessionToken(
 ): Promise<SessionPayload | null> {
   try {
     const { payload } = await jwtVerify(token, getJwtSecret());
+    const username =
+      typeof payload.username === "string"
+        ? payload.username
+        : typeof payload.email === "string"
+        ? payload.email
+        : null;
+
     if (
       typeof payload.userId === "string" &&
-      typeof payload.email === "string" &&
+      username &&
       typeof payload.name === "string"
     ) {
       return {
         userId: payload.userId,
-        email: payload.email,
+        username,
         name: payload.name,
       };
     }
@@ -53,7 +60,7 @@ export async function setSessionCookie(token: string) {
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production" && process.env.COOKIE_SECURE === "true",
     path: "/",
-    maxAge: 60 * 60 * 24 * 30, // 30 days
+    maxAge: 60 * 60 * 24 * 30,
   });
 }
 
@@ -75,7 +82,7 @@ export async function getSessionUser() {
     select: {
       id: true,
       name: true,
-      email: true,
+      username: true,
       avatarColor: true,
       createdAt: true,
     },

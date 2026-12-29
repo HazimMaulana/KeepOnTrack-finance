@@ -4,14 +4,17 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { createSessionToken, setSessionCookie } from "@/lib/auth";
 import { ensureDefaultCategories } from "@/lib/default-categories";
+import { ensureSeededUsers } from "@/lib/seed-users";
 
 const loginSchema = z.object({
-  email: z.string().trim().email("Format email tidak valid").toLowerCase(),
+  username: z.string().trim().min(1, "Username wajib diisi").toLowerCase(),
   password: z.string().min(1, "Kata sandi wajib diisi"),
 });
 
 export async function POST(req: Request) {
   try {
+    await ensureSeededUsers();
+
     const body = await req.json();
     const parsed = loginSchema.safeParse(body);
     if (!parsed.success) {
@@ -21,11 +24,11 @@ export async function POST(req: Request) {
       );
     }
 
-    const { email, password } = parsed.data;
-    const user = await prisma.user.findUnique({ where: { email } });
+    const { username, password } = parsed.data;
+    const user = await prisma.user.findUnique({ where: { username } });
     if (!user) {
       return NextResponse.json(
-        { error: "Email atau kata sandi salah" },
+        { error: "Username atau kata sandi salah" },
         { status: 401 }
       );
     }
@@ -33,7 +36,7 @@ export async function POST(req: Request) {
     const valid = await bcrypt.compare(password, user.passwordHash);
     if (!valid) {
       return NextResponse.json(
-        { error: "Email atau kata sandi salah" },
+        { error: "Username atau kata sandi salah" },
         { status: 401 }
       );
     }
@@ -42,7 +45,7 @@ export async function POST(req: Request) {
 
     const token = await createSessionToken({
       userId: user.id,
-      email: user.email,
+      username: user.username,
       name: user.name,
     });
     await setSessionCookie(token);
@@ -51,7 +54,7 @@ export async function POST(req: Request) {
       user: {
         id: user.id,
         name: user.name,
-        email: user.email,
+        username: user.username,
         avatarColor: user.avatarColor,
       },
     });
