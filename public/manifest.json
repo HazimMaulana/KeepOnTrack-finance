@@ -1,0 +1,26 @@
+{
+  "name": "KeepOnTrack Finance",
+  "short_name": "KeepOnTrack",
+  "description": "Aplikasi PWA pencatatan keuangan pribadi & bersama modern dengan analisis grafik dan laporan Excel.",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f4f7fc",
+  "theme_color": "#1d4ed8",
+  "lang": "id-ID",
+  "categories": ["finance", "productivity"],
+  "icons": [
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}

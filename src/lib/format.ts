@@ -1,0 +1,74 @@
+export function formatIDR(amount: number, compact = false): string {
+  if (compact) {
+    const abs = Math.abs(amount);
+    const sign = amount < 0 ? "-" : "";
+    if (abs >= 1_000_000_000) {
+      return `${sign}Rp ${(abs / 1_000_000_000).toFixed(1)} M`;
+    }
+    if (abs >= 1_000_000) {
+      return `${sign}Rp ${(abs / 1_000_000).toFixed(1)} jt`;
+    }
+    if (abs >= 1_000) {
+      return `${sign}Rp ${(abs / 1_000).toFixed(0)} rb`;
+    }
+  }
+  return new Intl.NumberFormat("id-ID", {
+    style: "currency",
+    currency: "IDR",
+    maximumFractionDigits: 0,
+  }).format(amount);
+}
+
+export function formatDateID(date: string | Date): string {
+  const d = typeof date === "string" ? new Date(date) : date;
+  return new Intl.DateTimeFormat("id-ID", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  }).format(d);
+}
+
+export function formatMonthYearID(year: number, month: number): string {
+  const d = new Date(year, month - 1, 1);
+  return new Intl.DateTimeFormat("id-ID", {
+    month: "long",
+    year: "numeric",
+  }).format(d);
+}
+
+export function formatShortMonthID(year: number, month: number): string {
+  const d = new Date(year, month - 1, 1);
+  return new Intl.DateTimeFormat("id-ID", {
+    month: "short",
+    year: "2-digit",
+  }).format(d);
+}
+
+export function getMonthDateRange(year: number, month: number) {
+  const start = new Date(Date.UTC(year, month - 1, 1, 0, 0, 0, 0));
+  const end = new Date(Date.UTC(year, month, 0, 23, 59, 59, 999));
+  return { start, end };
+}
+
+export function generateInviteCode(): string {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let code = "";
+  for (let i = 0; i < 8; i++) {
+    code += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return code;
+}
+
+export const ACCOUNT_CATEGORY_LABELS: Record<string, string> = {
+  CASH: "Tunai / Dompet",
+  BANK: "Rekening Bank",
+  EWALLET: "E-Wallet",
+  SAVINGS: "Tabungan",
+  INVESTMENT: "Investasi",
+  JOINT_FUND: "Kas Bersama",
+};
+
+export const ACCOUNT_TYPE_LABELS: Record<string, string> = {
+  PERSONAL: "Pribadi",
+  SHARED: "Bersama",
+};

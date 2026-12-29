@@ -1,0 +1,55 @@
+import type { Metadata, Viewport } from "next";
+import { DM_Sans, Outfit } from "next/font/google";
+import "./globals.css";
+import { PwaRegister } from "@/components/PwaRegister";
+
+const dmSans = DM_Sans({
+  subsets: ["latin"],
+  variable: "--font-sans",
+  display: "swap",
+});
+
+const outfit = Outfit({
+  subsets: ["latin"],
+  variable: "--font-display",
+  display: "swap",
+});
+
+export const metadata: Metadata = {
+  title: "KeepOnTrack Finance — Pencatatan Keuangan Pribadi & Bersama",
+  description:
+    "Aplikasi PWA pencatatan keuangan manual untuk rekening pribadi dan bersama, dilengkapi analisis grafik dan laporan bulanan Excel.",
+  manifest: "/manifest.json",
+  icons: {
+    icon: "/icons/icon.svg",
+    apple: "/icons/icon.svg",
+  },
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "KeepOnTrack",
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#0b1f4b",
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 1,
+  userScalable: false,
+};
+
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
+  return (
+    <html lang="id" className={`${dmSans.variable} ${outfit.variable}`}>
+      <body className="min-h-screen bg-[#f8fafc] text-slate-900 antialiased">
+        <PwaRegister />
+        {children}
+      </body>
+    </html>
+  );
+}

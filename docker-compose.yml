@@ -1,0 +1,19 @@
+services:
+  keepontrack:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: keepontrack-finance
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - DATABASE_URL=file:/app/data/keepontrack.db
+      - JWT_SECRET=${JWT_SECRET:-ganti-dengan-rahasia-jwt-yang-aman-minimal-32-karakter}
+      - COOKIE_SECURE=${COOKIE_SECURE:-false}
+    volumes:
+      - keepontrack_data:/app/data
+
+volumes:
+  keepontrack_data:

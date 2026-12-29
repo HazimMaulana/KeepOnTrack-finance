@@ -1,0 +1,102 @@
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "rhel-openssl-3.0.x", "debian-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String          @id @default(cuid())
+  name          String
+  email         String          @unique
+  passwordHash  String
+  avatarColor   String          @default("#2563eb")
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  ownedAccounts Account[]       @relation("AccountOwner")
+  memberships   AccountMember[]
+  transactions  Transaction[]
+  categories    Category[]
+}
+
+model Account {
+  id                String          @id @default(cuid())
+  name              String
+  type              String          @default("PERSONAL") // PERSONAL | SHARED
+  category          String          @default("CASH") // CASH | BANK | EWALLET | SAVINGS | INVESTMENT | JOINT_FUND
+  initialBalance    Float           @default(0)
+  currency          String          @default("IDR")
+  color             String          @default("#2563eb")
+  icon              String          @default("wallet")
+  description       String?
+  inviteCode        String?         @unique
+  ownerId           String
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  owner             User            @relation("AccountOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  members           AccountMember[]
+  transactions      Transaction[]   @relation("SourceAccount")
+  incomingTransfers Transaction[]   @relation("DestinationAccount")
+
+  @@index([ownerId])
+}
+
+model AccountMember {
+  id        String   @id @default(cuid())
+  accountId String
+  userId    String
+  role      String   @default("EDITOR") // OWNER | EDITOR | VIEWER
+  joinedAt  DateTime @default(now())
+
+  account   Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([accountId, userId])
+  @@index([userId])
+}
+
+model Category {
+  id           String        @id @default(cuid())
+  name         String
+  type         String        // INCOME | EXPENSE
+  icon         String        @default("tag")
+  color        String        @default("#2563eb")
+  isDefault    Boolean       @default(false)
+  userId       String?
+  createdAt    DateTime      @default(now())
+
+  user         User?         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions Transaction[]
+
+  @@index([userId, type])
+}
+
+model Transaction {
+  id          String    @id @default(cuid())
+  type        String    // INCOME | EXPENSE | TRANSFER
+  amount      Float
+  date        DateTime
+  description String
+  notes       String?
+  accountId   String
+  toAccountId String?
+  categoryId  String?
+  createdById String
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  account     Account   @relation("SourceAccount", fields: [accountId], references: [id], onDelete: Cascade)
+  toAccount   Account?  @relation("DestinationAccount", fields: [toAccountId], references: [id], onDelete: SetNull)
+  category    Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  createdBy   User      @relation(fields: [createdById], references: [id], onDelete: Cascade)
+
+  @@index([accountId, date])
+  @@index([toAccountId, date])
+  @@index([createdById, date])
+  @@index([date])
+}
