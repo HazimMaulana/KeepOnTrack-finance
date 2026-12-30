@@ -1,4 +1,4 @@
-const CACHE_NAME = "keepontrack-v1";
+const CACHE_NAME = "keepontrack-v2";
 const STATIC_ASSETS = ["/", "/manifest.json", "/icons/icon.svg"];
 
 self.addEventListener("install", (event) => {

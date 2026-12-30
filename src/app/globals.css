@@ -18,6 +18,7 @@
 
 html,
 body {
+  color-scheme: light;
   background-color: var(--bg-canvas);
   color: var(--text-primary);
   font-family: var(--font-sans), -apple-system, BlinkMacSystemFont, sans-serif;

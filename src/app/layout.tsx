@@ -32,7 +32,8 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#ffffff",
+  themeColor: "#f8fafc",
+  colorScheme: "light",
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
@@ -45,8 +46,15 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="id" className={`${dmSans.variable} ${outfit.variable}`}>
-      <body className="min-h-screen bg-[#f8fafc] swiss-grid text-slate-900 antialiased">
+    <html
+      lang="id"
+      className={`${dmSans.variable} ${outfit.variable}`}
+      style={{ backgroundColor: "#f8fafc", colorScheme: "light" }}
+    >
+      <body
+        className="min-h-screen bg-[#f8fafc] swiss-grid text-slate-900 antialiased"
+        style={{ backgroundColor: "#f8fafc" }}
+      >
         <PwaRegister />
         {children}
       </body>
