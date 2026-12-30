@@ -32,7 +32,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0b1f4b",
+  themeColor: "#ffffff",
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
@@ -46,7 +46,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="id" className={`${dmSans.variable} ${outfit.variable}`}>
-      <body className="min-h-screen bg-[#f8fafc] text-slate-900 antialiased">
+      <body className="min-h-screen bg-[#f8fafc] swiss-grid text-slate-900 antialiased">
         <PwaRegister />
         {children}
       </body>

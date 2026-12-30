@@ -33,6 +33,7 @@ import { TransactionModal } from "./TransactionModal";
 import { AccountModal } from "./AccountModal";
 import { CategoryModal } from "./CategoryModal";
 import { SwipeSheet } from "./SwipeSheet";
+import { AppSkeleton } from "./AppSkeleton";
 
 type NavTab = "dashboard" | "accounts" | "transactions" | "analytics" | "reports";
 
@@ -67,6 +68,7 @@ export function FinanceApp({ initialUser }: { initialUser: UserInfo | null }) {
   const [transactions, setTransactions] = useState<TransactionItem[]>([]);
   const [analytics, setAnalytics] = useState<AnalyticsResponse | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [initialLoaded, setInitialLoaded] = useState(false);
 
   const [txModalOpen, setTxModalOpen] = useState(false);
   const [txDefaultType, setTxDefaultType] = useState<"INCOME" | "EXPENSE" | "TRANSFER">("EXPENSE");
@@ -125,6 +127,7 @@ export function FinanceApp({ initialUser }: { initialUser: UserInfo | null }) {
       setAnalytics(anaData || null);
     } finally {
       setRefreshing(false);
+      setInitialLoaded(true);
     }
   }, [user, selectedMonth]);
 
@@ -137,6 +140,7 @@ export function FinanceApp({ initialUser }: { initialUser: UserInfo | null }) {
   async function handleLogout() {
     await fetch("/api/auth/logout", { method: "POST" });
     setUser(null);
+    setInitialLoaded(false);
     setAccounts([]);
     setTransactions([]);
     setAnalytics(null);
@@ -223,7 +227,7 @@ export function FinanceApp({ initialUser }: { initialUser: UserInfo | null }) {
   }
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] flex flex-col lg:flex-row">
+    <div className="min-h-screen bg-[#f8fafc] swiss-grid flex flex-col lg:flex-row">
       {/* Desktop Sidebar — Swiss Hairline */}
       <aside className="hidden lg:flex lg:w-60 lg:flex-col lg:fixed lg:inset-y-0 bg-white border-r border-slate-200 z-30">
         <div className="h-14 px-5 border-b border-slate-200 flex items-center">
@@ -380,6 +384,9 @@ export function FinanceApp({ initialUser }: { initialUser: UserInfo | null }) {
         </header>
 
         <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-8 py-6">
+          {!initialLoaded ? (
+            <AppSkeleton fullShell={false} />
+          ) : (
           <div key={activeTab} className="animate-page-enter">
             {activeTab === "dashboard" && (
               <DashboardView
@@ -448,6 +455,7 @@ export function FinanceApp({ initialUser }: { initialUser: UserInfo | null }) {
               />
             )}
           </div>
+          )}
         </main>
       </div>
 
