@@ -216,6 +216,7 @@ export function CashflowChart({
                 fill="url(#kotIncomeBar)"
                 radius={[6, 6, 0, 0]}
                 maxBarSize={24}
+                isAnimationActive={false}
               />
               <Bar
                 dataKey="expense"
@@ -223,6 +224,7 @@ export function CashflowChart({
                 fill="url(#kotExpenseBar)"
                 radius={[6, 6, 0, 0]}
                 maxBarSize={24}
+                isAnimationActive={false}
               />
               {showNetLine && (
                 <Line
@@ -233,6 +235,7 @@ export function CashflowChart({
                   strokeWidth={2.5}
                   dot={{ r: 3.5, fill: "#FFFFFF", stroke: "#0B1F4B", strokeWidth: 2 }}
                   activeDot={{ r: 5.5, fill: "#1D4ED8", stroke: "#FFFFFF", strokeWidth: 2 }}
+                  isAnimationActive={false}
                 />
               )}
             </ComposedChart>
@@ -279,6 +282,7 @@ export function CashflowChart({
                 strokeWidth={2.5}
                 fill="url(#kotIncArea)"
                 activeDot={{ r: 5, fill: "#1D4ED8", stroke: "#FFFFFF", strokeWidth: 2 }}
+                isAnimationActive={false}
               />
               <Area
                 type="monotone"
@@ -288,6 +292,7 @@ export function CashflowChart({
                 strokeWidth={2.5}
                 fill="url(#kotExpArea)"
                 activeDot={{ r: 5, fill: "#0284C7", stroke: "#FFFFFF", strokeWidth: 2 }}
+                isAnimationActive={false}
               />
             </AreaChart>
           )}
@@ -344,6 +349,7 @@ export function InteractiveDonutChart({
               paddingAngle={3}
               cornerRadius={5}
               stroke="none"
+              isAnimationActive={false}
               onMouseEnter={(_, idx) => setActiveIndex(idx)}
               onMouseLeave={() => setActiveIndex(null)}
               onClick={(_, idx) =>
@@ -577,7 +583,7 @@ export function DailyActivityChart({
                   strokeWidth: 2.5,
                 }}
                 isAnimationActive={true}
-                animationDuration={450}
+                animationDuration={220}
               />
             )}
 
@@ -599,7 +605,7 @@ export function DailyActivityChart({
                   strokeWidth: 2.5,
                 }}
                 isAnimationActive={true}
-                animationDuration={450}
+                animationDuration={220}
               />
             )}
 

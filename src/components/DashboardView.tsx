@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import dynamic from "next/dynamic";
 import {
   ArrowUpRight,
   ArrowDownLeft,
@@ -22,7 +23,16 @@ import type {
 import { formatDateID, formatIDR, ACCOUNT_CATEGORY_LABELS } from "@/lib/format";
 import { CategoryIcon } from "./CategoryIcon";
 import { ProviderLogo } from "./ProviderLogos";
-import { CashflowChart } from "./FinanceCharts";
+
+const CashflowChart = dynamic(
+  () => import("./FinanceCharts").then((m) => m.CashflowChart),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="h-[240px] w-full rounded-xl bg-slate-100/80 animate-pulse" />
+    ),
+  }
+);
 
 interface DashboardViewProps {
   accounts: AccountItem[];

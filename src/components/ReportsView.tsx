@@ -18,16 +18,23 @@ interface ReportsViewProps {
   accounts: AccountItem[];
   selectedMonth: string;
   onMonthChange: (m: string) => void;
+  dataVersion?: number;
 }
+
+const reportCache = new Map<string, MonthlyReportResponse>();
 
 export function ReportsView({
   accounts,
   selectedMonth,
   onMonthChange,
+  dataVersion = 0,
 }: ReportsViewProps) {
   const [accountFilter, setAccountFilter] = useState("ALL");
-  const [report, setReport] = useState<MonthlyReportResponse | null>(null);
-  const [loading, setLoading] = useState(true);
+  const cacheKey = `${dataVersion}:${selectedMonth}:${accountFilter}`;
+  const [report, setReport] = useState<MonthlyReportResponse | null>(
+    () => reportCache.get(cacheKey) ?? null
+  );
+  const [loading, setLoading] = useState(() => !reportCache.has(cacheKey));
   const [tableSearch, setTableSearch] = useState("");
   const [activeSubTab, setActiveSubTab] = useState<"detail" | "category" | "account">(
     "detail"
@@ -45,13 +52,22 @@ export function ReportsView({
   }
 
   useEffect(() => {
+    const cached = reportCache.get(cacheKey);
+    if (cached) {
+      setReport(cached);
+      setLoading(false);
+      return;
+    }
+
     let active = true;
     async function load() {
       setLoading(true);
       try {
         const res = await fetch(`/api/reports/monthly?${buildQueryParams()}`);
         if (res.ok && active) {
-          setReport(await res.json());
+          const json: MonthlyReportResponse = await res.json();
+          reportCache.set(cacheKey, json);
+          setReport(json);
         }
       } finally {
         if (active) setLoading(false);
@@ -61,7 +77,7 @@ export function ReportsView({
     return () => {
       active = false;
     };
-  }, [selectedMonth, accountFilter]);
+  }, [selectedMonth, accountFilter, cacheKey]);
 
   const filteredRows = useMemo(() => {
     if (!report) return [];

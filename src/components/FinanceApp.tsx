@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from "react";
+import dynamic from "next/dynamic";
 import {
   LayoutGrid,
   Wallet,
@@ -22,18 +23,52 @@ import type {
   TransactionItem,
   UserInfo,
 } from "@/types/finance";
+import type { BootstrapPayload } from "@/lib/bootstrap-data";
 import { BrandLogo } from "./BrandLogo";
-import { AuthScreen } from "./AuthScreen";
 import { DashboardView } from "./DashboardView";
-import { AccountsView } from "./AccountsView";
-import { TransactionsView } from "./TransactionsView";
-import { AnalyticsView } from "./AnalyticsView";
-import { ReportsView } from "./ReportsView";
-import { TransactionModal } from "./TransactionModal";
-import { AccountModal } from "./AccountModal";
-import { CategoryModal } from "./CategoryModal";
 import { SwipeSheet } from "./SwipeSheet";
 import { AppSkeleton } from "./AppSkeleton";
+
+function TabFallback() {
+  return (
+    <div className="bg-white rounded-2xl border border-slate-200 p-12 flex items-center justify-center">
+      <Loader2 className="h-5 w-5 animate-spin text-[#1D4ED8]" />
+    </div>
+  );
+}
+
+const AuthScreen = dynamic(
+  () => import("./AuthScreen").then((m) => m.AuthScreen),
+  { loading: () => <AppSkeleton fullShell={true} /> }
+);
+const AccountsView = dynamic(
+  () => import("./AccountsView").then((m) => m.AccountsView),
+  { loading: () => <TabFallback /> }
+);
+const TransactionsView = dynamic(
+  () => import("./TransactionsView").then((m) => m.TransactionsView),
+  { loading: () => <TabFallback /> }
+);
+const AnalyticsView = dynamic(
+  () => import("./AnalyticsView").then((m) => m.AnalyticsView),
+  { loading: () => <TabFallback /> }
+);
+const ReportsView = dynamic(
+  () => import("./ReportsView").then((m) => m.ReportsView),
+  { loading: () => <TabFallback /> }
+);
+const TransactionModal = dynamic(
+  () => import("./TransactionModal").then((m) => m.TransactionModal),
+  { ssr: false }
+);
+const AccountModal = dynamic(
+  () => import("./AccountModal").then((m) => m.AccountModal),
+  { ssr: false }
+);
+const CategoryModal = dynamic(
+  () => import("./CategoryModal").then((m) => m.CategoryModal),
+  { ssr: false }
+);
 
 type NavTab = "dashboard" | "accounts" | "transactions" | "analytics" | "reports";
 
@@ -55,20 +90,39 @@ const NAV_ITEMS: Array<{
   { id: "reports", label: "Laporan Bulanan", shortLabel: "Laporan", icon: FileSpreadsheet },
 ];
 
-export function FinanceApp({ initialUser }: { initialUser: UserInfo | null }) {
+export function FinanceApp({
+  initialUser,
+  initialData,
+}: {
+  initialUser: UserInfo | null;
+  initialData: BootstrapPayload | null;
+}) {
   const [user, setUser] = useState<UserInfo | null>(initialUser);
   const [activeTab, setActiveTab] = useState<NavTab>("dashboard");
   const [selectedMonth, setSelectedMonth] = useState(() => {
+    if (initialData?.month) return initialData.month;
     const now = new Date();
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
   });
 
-  const [accounts, setAccounts] = useState<AccountItem[]>([]);
-  const [categories, setCategories] = useState<CategoryItem[]>([]);
-  const [transactions, setTransactions] = useState<TransactionItem[]>([]);
-  const [analytics, setAnalytics] = useState<AnalyticsResponse | null>(null);
+  const [accounts, setAccounts] = useState<AccountItem[]>(
+    () => initialData?.accounts ?? []
+  );
+  const [categories, setCategories] = useState<CategoryItem[]>(
+    () => initialData?.categories ?? []
+  );
+  const [transactions, setTransactions] = useState<TransactionItem[]>(
+    () => initialData?.transactions ?? []
+  );
+  const [analytics, setAnalytics] = useState<AnalyticsResponse | null>(
+    () => initialData?.analytics ?? null
+  );
   const [refreshing, setRefreshing] = useState(false);
-  const [initialLoaded, setInitialLoaded] = useState(false);
+  const [initialLoaded, setInitialLoaded] = useState(() => Boolean(initialData));
+  const [dataVersion, setDataVersion] = useState(0);
+  const hydratedKeyRef = useRef<string | null>(
+    initialUser && initialData ? `${initialUser.id}:${initialData.month}` : null
+  );
 
   const [txModalOpen, setTxModalOpen] = useState(false);
   const [txDefaultType, setTxDefaultType] = useState<"INCOME" | "EXPENSE" | "TRANSFER">("EXPENSE");
@@ -102,29 +156,20 @@ export function FinanceApp({ initialUser }: { initialUser: UserInfo | null }) {
     if (!user) return;
     setRefreshing(true);
     try {
-      const [accRes, catRes, txRes, anaRes] = await Promise.all([
-        fetch("/api/accounts"),
-        fetch("/api/categories"),
-        fetch(`/api/transactions?month=${selectedMonth}&limit=200`),
-        fetch(`/api/analytics?month=${selectedMonth}&months=6`),
-      ]);
-
-      if (accRes.status === 401) {
+      const res = await fetch(`/api/bootstrap?month=${selectedMonth}`);
+      if (res.status === 401) {
         setUser(null);
         return;
       }
+      if (!res.ok) return;
 
-      const [accData, catData, txData, anaData] = await Promise.all([
-        accRes.json(),
-        catRes.json(),
-        txRes.json(),
-        anaRes.json(),
-      ]);
-
-      setAccounts(accData.accounts || []);
-      setCategories(catData.categories || []);
-      setTransactions(txData.transactions || []);
-      setAnalytics(anaData || null);
+      const data: BootstrapPayload = await res.json();
+      setAccounts(data.accounts || []);
+      setCategories(data.categories || []);
+      setTransactions(data.transactions || []);
+      setAnalytics(data.analytics || null);
+      setDataVersion((v) => v + 1);
+      hydratedKeyRef.current = `${user.id}:${selectedMonth}`;
     } finally {
       setRefreshing(false);
       setInitialLoaded(true);
@@ -132,13 +177,17 @@ export function FinanceApp({ initialUser }: { initialUser: UserInfo | null }) {
   }, [user, selectedMonth]);
 
   useEffect(() => {
-    if (user) {
-      loadAllData();
+    if (!user) return;
+    const currentKey = `${user.id}:${selectedMonth}`;
+    if (hydratedKeyRef.current === currentKey) {
+      return;
     }
-  }, [user, loadAllData]);
+    loadAllData();
+  }, [user, selectedMonth, loadAllData]);
 
   async function handleLogout() {
     await fetch("/api/auth/logout", { method: "POST" });
+    hydratedKeyRef.current = null;
     setUser(null);
     setInitialLoaded(false);
     setAccounts([]);
@@ -444,6 +493,8 @@ export function FinanceApp({ initialUser }: { initialUser: UserInfo | null }) {
                 accounts={accounts}
                 selectedMonth={selectedMonth}
                 onMonthChange={setSelectedMonth}
+                initialAnalytics={analytics}
+                dataVersion={dataVersion}
               />
             )}
 
@@ -452,6 +503,7 @@ export function FinanceApp({ initialUser }: { initialUser: UserInfo | null }) {
                 accounts={accounts}
                 selectedMonth={selectedMonth}
                 onMonthChange={setSelectedMonth}
+                dataVersion={dataVersion}
               />
             )}
           </div>
@@ -522,36 +574,42 @@ export function FinanceApp({ initialUser }: { initialUser: UserInfo | null }) {
         })}
       </nav>
 
-      {/* Modals */}
-      <TransactionModal
-        open={txModalOpen}
-        onClose={() => {
-          setTxModalOpen(false);
-          setEditingTx(null);
-        }}
-        accounts={accounts}
-        categories={categories}
-        editingTx={editingTx}
-        defaultType={txDefaultType}
-        onSaved={loadAllData}
-      />
+      {/* Modals — lazily mounted only when opened */}
+      {txModalOpen && (
+        <TransactionModal
+          open={txModalOpen}
+          onClose={() => {
+            setTxModalOpen(false);
+            setEditingTx(null);
+          }}
+          accounts={accounts}
+          categories={categories}
+          editingTx={editingTx}
+          defaultType={txDefaultType}
+          onSaved={loadAllData}
+        />
+      )}
 
-      <AccountModal
-        open={accModalOpen}
-        onClose={() => {
-          setAccModalOpen(false);
-          setEditingAccount(null);
-        }}
-        editingAccount={editingAccount}
-        onSaved={loadAllData}
-      />
+      {accModalOpen && (
+        <AccountModal
+          open={accModalOpen}
+          onClose={() => {
+            setAccModalOpen(false);
+            setEditingAccount(null);
+          }}
+          editingAccount={editingAccount}
+          onSaved={loadAllData}
+        />
+      )}
 
-      <CategoryModal
-        open={catModalOpen}
-        onClose={() => setCatModalOpen(false)}
-        categories={categories}
-        onUpdated={loadAllData}
-      />
+      {catModalOpen && (
+        <CategoryModal
+          open={catModalOpen}
+          onClose={() => setCatModalOpen(false)}
+          categories={categories}
+          onUpdated={loadAllData}
+        />
+      )}
 
       {/* Profile Edit Modal */}
       <SwipeSheet

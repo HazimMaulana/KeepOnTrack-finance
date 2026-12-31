@@ -1,9 +1,10 @@
-const CACHE_NAME = "keepontrack-v2";
-const STATIC_ASSETS = ["/", "/manifest.json", "/icons/icon.svg"];
+const STATIC_CACHE = "keepontrack-static-v3";
+const PAGE_CACHE = "keepontrack-pages-v3";
+const STATIC_ASSETS = ["/manifest.json", "/icons/icon.svg", "/icons/icon-maskable.svg"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(STATIC_ASSETS)).catch(() => {})
+    caches.open(STATIC_CACHE).then((cache) => cache.addAll(STATIC_ASSETS)).catch(() => {})
   );
   self.skipWaiting();
 });
@@ -12,7 +13,9 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
       Promise.all(
-        keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))
+        keys
+          .filter((key) => key !== STATIC_CACHE && key !== PAGE_CACHE)
+          .map((key) => caches.delete(key))
       )
     )
   );
@@ -24,6 +27,8 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
 
   const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+
   if (url.pathname.startsWith("/api/")) {
     // Always network-first for API requests
     event.respondWith(
@@ -38,16 +43,38 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Network-first with cache fallback for pages & assets
+  // Cache-first for immutable Next.js static chunks, fonts, and icons
+  const isImmutableStatic =
+    url.pathname.startsWith("/_next/static/") ||
+    url.pathname.startsWith("/icons/") ||
+    url.pathname === "/manifest.json";
+
+  if (isImmutableStatic) {
+    event.respondWith(
+      caches.match(request).then((cached) => {
+        if (cached) return cached;
+        return fetch(request).then((response) => {
+          if (response && response.status === 200 && response.type === "basic") {
+            const clone = response.clone();
+            caches.open(STATIC_CACHE).then((cache) => cache.put(request, clone));
+          }
+          return response;
+        });
+      })
+    );
+    return;
+  }
+
+  // Network-first with cache fallback for HTML navigations
   event.respondWith(
     fetch(request)
       .then((response) => {
         if (response && response.status === 200 && response.type === "basic") {
           const clone = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
+          caches.open(PAGE_CACHE).then((cache) => cache.put(request, clone));
         }
         return response;
       })
-      .catch(() => caches.match(request).then((cached) => cached || caches.match("/")))
+      .catch(() => caches.match(request))
   );
 });

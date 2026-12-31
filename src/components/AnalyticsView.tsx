@@ -14,19 +14,50 @@ interface AnalyticsViewProps {
   accounts: AccountItem[];
   selectedMonth: string;
   onMonthChange: (m: string) => void;
+  initialAnalytics?: AnalyticsResponse | null;
+  dataVersion?: number;
 }
+
+const analyticsCache = new Map<string, AnalyticsResponse>();
 
 export function AnalyticsView({
   accounts,
   selectedMonth,
   onMonthChange,
+  initialAnalytics = null,
+  dataVersion = 0,
 }: AnalyticsViewProps) {
   const [accountFilter, setAccountFilter] = useState("ALL");
   const [monthsRange, setMonthsRange] = useState(6);
-  const [data, setData] = useState<AnalyticsResponse | null>(null);
-  const [loading, setLoading] = useState(true);
+
+  const canReuseInitial =
+    accountFilter === "ALL" &&
+    monthsRange === 6 &&
+    Boolean(initialAnalytics) &&
+    initialAnalytics?.month === selectedMonth;
+
+  const cacheKey = `${dataVersion}:${selectedMonth}:${accountFilter}:${monthsRange}`;
+  const cachedOrInitial = canReuseInitial
+    ? initialAnalytics
+    : analyticsCache.get(cacheKey) ?? null;
+
+  const [data, setData] = useState<AnalyticsResponse | null>(cachedOrInitial);
+  const [loading, setLoading] = useState(!cachedOrInitial);
 
   useEffect(() => {
+    if (canReuseInitial && initialAnalytics) {
+      setData(initialAnalytics);
+      setLoading(false);
+      return;
+    }
+
+    const cached = analyticsCache.get(cacheKey);
+    if (cached) {
+      setData(cached);
+      setLoading(false);
+      return;
+    }
+
     let active = true;
     async function load() {
       setLoading(true);
@@ -42,7 +73,9 @@ export function AnalyticsView({
         }
         const res = await fetch(`/api/analytics?${params.toString()}`);
         if (res.ok && active) {
-          setData(await res.json());
+          const json: AnalyticsResponse = await res.json();
+          analyticsCache.set(cacheKey, json);
+          setData(json);
         }
       } finally {
         if (active) setLoading(false);
@@ -52,7 +85,7 @@ export function AnalyticsView({
     return () => {
       active = false;
     };
-  }, [selectedMonth, accountFilter, monthsRange]);
+  }, [selectedMonth, accountFilter, monthsRange, cacheKey, canReuseInitial, initialAnalytics]);
 
   return (
     <div className="space-y-5">
