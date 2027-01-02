@@ -10,6 +10,7 @@ import {
   User,
   ChevronDown,
   ArrowLeftRight,
+  CalendarDays,
 } from "lucide-react";
 import type { AccountItem, MonthlyReportResponse } from "@/types/finance";
 import { formatDateID, formatIDR } from "@/lib/format";
@@ -36,9 +37,9 @@ export function ReportsView({
   );
   const [loading, setLoading] = useState(() => !reportCache.has(cacheKey));
   const [tableSearch, setTableSearch] = useState("");
-  const [activeSubTab, setActiveSubTab] = useState<"detail" | "category" | "account">(
-    "detail"
-  );
+  const [activeSubTab, setActiveSubTab] = useState<
+    "detail" | "daily" | "category" | "account"
+  >("detail");
   const [expandedKey, setExpandedKey] = useState<string | null>(null);
 
   function buildQueryParams() {
@@ -91,6 +92,89 @@ export function ReportsView({
         r.createdByName.toLowerCase().includes(q)
     );
   }, [report, tableSearch]);
+
+  const dailySummary = useMemo(() => {
+    if (!report) {
+      return {
+        days: [] as Array<{
+          dateKey: string;
+          dateLabel: string;
+          income: number;
+          expense: number;
+          net: number;
+          count: number;
+          rows: MonthlyReportResponse["rows"];
+        }>,
+        avgDailyExpense: 0,
+        highestExpenseDay: null as { dateLabel: string; expense: number } | null,
+        activeDays: 0,
+      };
+    }
+
+    const dayMap = new Map<
+      string,
+      {
+        dateKey: string;
+        dateLabel: string;
+        income: number;
+        expense: number;
+        net: number;
+        count: number;
+        rows: MonthlyReportResponse["rows"];
+      }
+    >();
+
+    for (const row of report.rows) {
+      const dateKey = String(row.date).slice(0, 10);
+      let entry = dayMap.get(dateKey);
+      if (!entry) {
+        const d = new Date(`${dateKey}T12:00:00Z`);
+        const dateLabel = new Intl.DateTimeFormat("id-ID", {
+          weekday: "long",
+          day: "2-digit",
+          month: "short",
+          year: "numeric",
+        }).format(d);
+        entry = {
+          dateKey,
+          dateLabel,
+          income: 0,
+          expense: 0,
+          net: 0,
+          count: 0,
+          rows: [],
+        };
+        dayMap.set(dateKey, entry);
+      }
+      entry.income += row.incomeAmount;
+      entry.expense += row.expenseAmount;
+      entry.net = entry.income - entry.expense;
+      entry.count += 1;
+      entry.rows.push(row);
+    }
+
+    const days = Array.from(dayMap.values()).sort((a, b) =>
+      b.dateKey.localeCompare(a.dateKey)
+    );
+    const expenseDays = days.filter((d) => d.expense > 0);
+    const totalExpense = expenseDays.reduce((s, d) => s + d.expense, 0);
+    const avgDailyExpense =
+      expenseDays.length > 0 ? Math.round(totalExpense / expenseDays.length) : 0;
+
+    let highestExpenseDay: { dateLabel: string; expense: number } | null = null;
+    for (const d of expenseDays) {
+      if (!highestExpenseDay || d.expense > highestExpenseDay.expense) {
+        highestExpenseDay = { dateLabel: d.dateLabel, expense: d.expense };
+      }
+    }
+
+    return {
+      days,
+      avgDailyExpense,
+      highestExpenseDay,
+      activeDays: days.length,
+    };
+  }, [report]);
 
   function handleExportExcel() {
     window.location.href = `/api/reports/export?${buildQueryParams()}`;
@@ -197,10 +281,11 @@ export function ReportsView({
 
           {/* Sub-Tab Controls + Search */}
           <div className="bg-white border border-slate-200 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-3">
-            <div className="grid grid-cols-3 sm:flex items-center gap-1 w-full sm:w-auto">
+            <div className="grid grid-cols-4 sm:flex items-center gap-1 w-full sm:w-auto">
               {(
                 [
                   ["detail", "Transaksi"],
+                  ["daily", "Harian"],
                   ["category", "Kategori"],
                   ["account", "Rekening"],
                 ] as const
@@ -211,7 +296,7 @@ export function ReportsView({
                     setActiveSubTab(id);
                     setExpandedKey(null);
                   }}
-                  className={`px-3 py-2 rounded-xl text-xs font-semibold transition cursor-pointer text-center ${
+                  className={`px-2.5 sm:px-3 py-2 rounded-xl text-xs font-semibold transition cursor-pointer text-center ${
                     activeSubTab === id
                       ? "bg-[#0B1F4B] text-white"
                       : "text-slate-600 hover:bg-slate-100"
@@ -382,6 +467,178 @@ export function ReportsView({
                     <span className="text-sm font-semibold text-[#0B1F4B] font-mono-num">
                       {formatIDR(report?.summary.netCashflow ?? 0)}
                     </span>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+
+          {/* TAB 1B: REKAP HARIAN — Pengeluaran & Pemasukan Per Tanggal */}
+          {activeSubTab === "daily" && (
+            <div className="space-y-3">
+              {dailySummary.days.length === 0 ? (
+                <div className="bg-white border border-slate-200 rounded-2xl p-12 text-center text-xs text-slate-400">
+                  Belum ada rekapan harian pada bulan ini.
+                </div>
+              ) : (
+                <>
+                  {/* Daily Metrics Strip */}
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    <div className="bg-white border border-slate-200 rounded-2xl px-4 py-3">
+                      <p className="text-[10px] font-medium uppercase tracking-[0.05em] text-slate-400">
+                        Rata-rata Keluar / Hari Aktif
+                      </p>
+                      <p className="text-sm sm:text-base font-semibold text-rose-700 font-mono-num mt-0.5">
+                        -{formatIDR(dailySummary.avgDailyExpense)}
+                      </p>
+                    </div>
+                    <div className="bg-white border border-slate-200 rounded-2xl px-4 py-3">
+                      <p className="text-[10px] font-medium uppercase tracking-[0.05em] text-slate-400">
+                        Pengeluaran Tertinggi
+                      </p>
+                      <p className="text-sm sm:text-base font-semibold text-[#0B1F4B] font-mono-num mt-0.5 truncate">
+                        {dailySummary.highestExpenseDay
+                          ? formatIDR(dailySummary.highestExpenseDay.expense)
+                          : "Rp 0"}
+                      </p>
+                      {dailySummary.highestExpenseDay && (
+                        <p className="text-[10px] text-slate-400 truncate mt-0.5">
+                          {dailySummary.highestExpenseDay.dateLabel}
+                        </p>
+                      )}
+                    </div>
+                    <div className="bg-white border border-slate-200 rounded-2xl px-4 py-3">
+                      <p className="text-[10px] font-medium uppercase tracking-[0.05em] text-slate-400">
+                        Hari Aktif Transaksi
+                      </p>
+                      <p className="text-sm sm:text-base font-semibold text-[#1D4ED8] font-mono-num mt-0.5">
+                        {dailySummary.activeDays} hari
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Per-Day Expandable Cards */}
+                  <div className="space-y-2.5">
+                    {dailySummary.days.map((day) => {
+                      const key = `day-${day.dateKey}`;
+                      const expanded = expandedKey === key;
+
+                      return (
+                        <div
+                          key={key}
+                          className={`rounded-2xl border bg-white transition-all overflow-hidden ${
+                            expanded
+                              ? "border-blue-300 shadow-md shadow-blue-950/5"
+                              : "border-slate-200 hover:border-blue-200"
+                          }`}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => toggleExpand(key)}
+                            className="w-full px-4 py-3.5 text-left flex items-center justify-between gap-3 cursor-pointer"
+                          >
+                            <div className="flex items-center gap-3 min-w-0">
+                              <span className="h-9 w-9 rounded-xl bg-blue-50 border border-blue-100 text-[#1D4ED8] flex items-center justify-center shrink-0">
+                                <CalendarDays className="h-4 w-4" />
+                              </span>
+                              <div className="min-w-0">
+                                <p className="text-sm font-semibold text-slate-900 truncate">
+                                  {day.dateLabel}
+                                </p>
+                                <p className="text-[11px] text-slate-500 mt-0.5">
+                                  {day.count} transaksi
+                                  {day.income > 0 && (
+                                    <span className="text-emerald-700 font-medium font-mono-num">
+                                      {" "}
+                                      • Masuk +{formatIDR(day.income)}
+                                    </span>
+                                  )}
+                                </p>
+                              </div>
+                            </div>
+
+                            <div className="flex items-center gap-2 shrink-0">
+                              <div className="text-right">
+                                <p className="text-[10px] text-slate-400">Pengeluaran</p>
+                                <p
+                                  className={`text-sm font-semibold font-mono-num ${
+                                    day.expense > 0 ? "text-rose-700" : "text-slate-400"
+                                  }`}
+                                >
+                                  {day.expense > 0 ? `-${formatIDR(day.expense)}` : "Rp 0"}
+                                </p>
+                              </div>
+                              <ChevronDown
+                                className={`h-4 w-4 text-slate-400 transition-transform duration-200 ${
+                                  expanded ? "rotate-180 text-[#1D4ED8]" : ""
+                                }`}
+                              />
+                            </div>
+                          </button>
+
+                          {expanded && (
+                            <div className="px-4 py-3 bg-[#f8fafc] border-t border-slate-100 space-y-2 animate-expand-in">
+                              {day.rows.map((row) => {
+                                const isIncome =
+                                  row.incomeAmount > 0 && row.expenseAmount === 0;
+                                const isTransfer = row.type === "TRANSFER";
+                                return (
+                                  <div
+                                    key={row.id}
+                                    className="rounded-xl bg-white border border-slate-200/80 px-3 py-2.5 flex items-center justify-between gap-3 text-xs"
+                                  >
+                                    <div className="flex items-center gap-2.5 min-w-0">
+                                      <span
+                                        className="h-2.5 w-2.5 rounded-full shrink-0"
+                                        style={{
+                                          backgroundColor: isTransfer
+                                            ? "#1D4ED8"
+                                            : row.categoryColor,
+                                        }}
+                                      />
+                                      <div className="min-w-0">
+                                        <p className="font-semibold text-slate-900 truncate">
+                                          {row.description}
+                                        </p>
+                                        <p className="text-[11px] text-slate-500 truncate">
+                                          {row.categoryName} • {row.accountName}
+                                        </p>
+                                      </div>
+                                    </div>
+                                    <span
+                                      className={`font-semibold font-mono-num shrink-0 ${
+                                        isIncome
+                                          ? "text-emerald-700"
+                                          : isTransfer
+                                          ? "text-[#1D4ED8]"
+                                          : "text-rose-700"
+                                      }`}
+                                    >
+                                      {isIncome ? "+" : isTransfer ? "" : "-"}
+                                      {formatIDR(row.amount)}
+                                    </span>
+                                  </div>
+                                );
+                              })}
+
+                              <div className="pt-2 border-t border-slate-200/70 flex items-center justify-between text-xs">
+                                <span className="text-slate-500 font-medium">
+                                  Selisih Hari Ini
+                                </span>
+                                <span
+                                  className={`font-semibold font-mono-num ${
+                                    day.net >= 0 ? "text-emerald-700" : "text-rose-700"
+                                  }`}
+                                >
+                                  {day.net >= 0 ? "+" : ""}
+                                  {formatIDR(day.net)}
+                                </span>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
                 </>
               )}

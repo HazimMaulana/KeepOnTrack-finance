@@ -90,14 +90,53 @@ const NAV_ITEMS: Array<{
   { id: "reports", label: "Laporan Bulanan", shortLabel: "Laporan", icon: FileSpreadsheet },
 ];
 
+const CACHE_STORAGE_KEY = "keepontrack:cache:v1";
+
+interface CachedAppState {
+  user: UserInfo;
+  data: BootstrapPayload;
+}
+
+function readLocalCache(): CachedAppState | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(CACHE_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as CachedAppState;
+    if (parsed?.user?.id && parsed?.data?.month) return parsed;
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function writeLocalCache(state: CachedAppState) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(CACHE_STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    // Ignore quota errors
+  }
+}
+
+function clearLocalCache() {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(CACHE_STORAGE_KEY);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 export function FinanceApp({
-  initialUser,
-  initialData,
+  initialUser = null,
+  initialData = null,
 }: {
-  initialUser: UserInfo | null;
-  initialData: BootstrapPayload | null;
-}) {
+  initialUser?: UserInfo | null;
+  initialData?: BootstrapPayload | null;
+} = {}) {
   const [user, setUser] = useState<UserInfo | null>(initialUser);
+  const [authChecked, setAuthChecked] = useState(() => Boolean(initialUser));
   const [activeTab, setActiveTab] = useState<NavTab>("dashboard");
   const [selectedMonth, setSelectedMonth] = useState(() => {
     if (initialData?.month) return initialData.month;
@@ -120,9 +159,7 @@ export function FinanceApp({
   const [refreshing, setRefreshing] = useState(false);
   const [initialLoaded, setInitialLoaded] = useState(() => Boolean(initialData));
   const [dataVersion, setDataVersion] = useState(0);
-  const hydratedKeyRef = useRef<string | null>(
-    initialUser && initialData ? `${initialUser.id}:${initialData.month}` : null
-  );
+  const bootLoadedRef = useRef(false);
 
   const [txModalOpen, setTxModalOpen] = useState(false);
   const [txDefaultType, setTxDefaultType] = useState<"INCOME" | "EXPENSE" | "TRANSFER">("EXPENSE");
@@ -152,43 +189,94 @@ export function FinanceApp({
     return () => window.removeEventListener("beforeinstallprompt", handler);
   }, []);
 
-  const loadAllData = useCallback(async () => {
-    if (!user) return;
-    setRefreshing(true);
-    try {
-      const res = await fetch(`/api/bootstrap?month=${selectedMonth}`);
-      if (res.status === 401) {
-        setUser(null);
-        return;
+  const loadAllData = useCallback(
+    async (monthOverride?: string) => {
+      const targetMonth = monthOverride ?? selectedMonth;
+      setRefreshing(true);
+      try {
+        const res = await fetch(`/api/bootstrap?month=${targetMonth}`, {
+          cache: "no-store",
+        });
+        if (res.status === 401) {
+          clearLocalCache();
+          setUser(null);
+          setInitialLoaded(false);
+          setAccounts([]);
+          setTransactions([]);
+          setAnalytics(null);
+          return;
+        }
+        if (!res.ok) return;
+
+        const payload: BootstrapPayload & { user?: UserInfo } = await res.json();
+        const resolvedUser = payload.user ?? user;
+        if (payload.user) {
+          setUser(payload.user);
+        }
+        setAccounts(payload.accounts || []);
+        setCategories(payload.categories || []);
+        setTransactions(payload.transactions || []);
+        setAnalytics(payload.analytics || null);
+        setDataVersion((v) => v + 1);
+        setInitialLoaded(true);
+
+        if (resolvedUser) {
+          writeLocalCache({
+            user: resolvedUser,
+            data: {
+              month: payload.month,
+              accounts: payload.accounts || [],
+              categories: payload.categories || [],
+              transactions: payload.transactions || [],
+              analytics: payload.analytics,
+            },
+          });
+        }
+      } catch {
+        // Offline: keep cached data visible
+      } finally {
+        setRefreshing(false);
+        setAuthChecked(true);
       }
-      if (!res.ok) return;
+    },
+    [selectedMonth, user]
+  );
 
-      const data: BootstrapPayload = await res.json();
-      setAccounts(data.accounts || []);
-      setCategories(data.categories || []);
-      setTransactions(data.transactions || []);
-      setAnalytics(data.analytics || null);
-      setDataVersion((v) => v + 1);
-      hydratedKeyRef.current = `${user.id}:${selectedMonth}`;
-    } finally {
-      setRefreshing(false);
-      setInitialLoaded(true);
-    }
-  }, [user, selectedMonth]);
-
+  // Instant hydration from localStorage on PWA launch, followed by background refresh
   useEffect(() => {
-    if (!user) return;
-    const currentKey = `${user.id}:${selectedMonth}`;
-    if (hydratedKeyRef.current === currentKey) {
-      return;
+    if (bootLoadedRef.current) return;
+    bootLoadedRef.current = true;
+
+    const cached = readLocalCache();
+    if (cached) {
+      setUser(cached.user);
+      setAccounts(cached.data.accounts || []);
+      setCategories(cached.data.categories || []);
+      setTransactions(cached.data.transactions || []);
+      setAnalytics(cached.data.analytics || null);
+      setInitialLoaded(true);
+      setAuthChecked(true);
     }
-    loadAllData();
-  }, [user, selectedMonth, loadAllData]);
+
+    loadAllData(selectedMonth);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Re-fetch when user changes selectedMonth
+  const prevMonthRef = useRef(selectedMonth);
+  useEffect(() => {
+    if (prevMonthRef.current === selectedMonth) return;
+    prevMonthRef.current = selectedMonth;
+    if (user) {
+      loadAllData(selectedMonth);
+    }
+  }, [selectedMonth, user, loadAllData]);
 
   async function handleLogout() {
     await fetch("/api/auth/logout", { method: "POST" });
-    hydratedKeyRef.current = null;
+    clearLocalCache();
     setUser(null);
+    setAuthChecked(true);
     setInitialLoaded(false);
     setAccounts([]);
     setTransactions([]);
@@ -271,8 +359,20 @@ export function FinanceApp({
     setActiveTab(tab);
   }
 
+  if (!authChecked && !user) {
+    return <AppSkeleton fullShell={true} />;
+  }
+
   if (!user) {
-    return <AuthScreen onSuccess={(u) => setUser(u)} />;
+    return (
+      <AuthScreen
+        onSuccess={(u) => {
+          setUser(u);
+          setAuthChecked(true);
+          loadAllData(selectedMonth);
+        }}
+      />
+    );
   }
 
   return (
@@ -405,7 +505,7 @@ export function FinanceApp({
               </button>
             )}
             <button
-              onClick={loadAllData}
+              onClick={() => loadAllData()}
               title="Segarkan data"
               className="h-8 w-8 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 flex items-center justify-center text-slate-600 transition cursor-pointer"
             >

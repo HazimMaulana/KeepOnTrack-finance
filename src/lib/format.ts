@@ -1,3 +1,26 @@
+export function formatNumberInput(
+  value: string | number,
+  allowNegative = false
+): string {
+  const str = String(value ?? "");
+  const isNegative = allowNegative && str.trim().startsWith("-");
+  const digitsOnly = str.replace(/\D/g, "");
+  if (!digitsOnly) return isNegative ? "-" : "";
+  const cleaned = digitsOnly.replace(/^0+(?=\d)/, "");
+  const formatted = cleaned.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  return isNegative ? `-${formatted}` : formatted;
+}
+
+export function parseFormattedNumber(value: string): number {
+  const trimmed = value.trim();
+  if (!trimmed || trimmed === "-") return 0;
+  const isNegative = trimmed.startsWith("-");
+  const digitsOnly = trimmed.replace(/\D/g, "");
+  if (!digitsOnly) return 0;
+  const num = Number(digitsOnly);
+  return isNegative ? -num : num;
+}
+
 export function formatIDR(amount: number, compact = false): string {
   if (compact) {
     const abs = Math.abs(amount);

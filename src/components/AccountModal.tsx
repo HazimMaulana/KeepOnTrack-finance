@@ -3,7 +3,11 @@
 import { useState, useEffect } from "react";
 import { X, Loader2 } from "lucide-react";
 import type { AccountItem } from "@/types/finance";
-import { ACCOUNT_CATEGORY_LABELS } from "@/lib/format";
+import {
+  ACCOUNT_CATEGORY_LABELS,
+  formatNumberInput,
+  parseFormattedNumber,
+} from "@/lib/format";
 import {
   PROVIDER_PRESETS,
   ProviderLogo,
@@ -55,7 +59,9 @@ export function AccountModal({
       setName(editingAccount.name);
       setType(editingAccount.type as "PERSONAL" | "SHARED");
       setCategory(editingAccount.category);
-      setInitialBalance(String(editingAccount.initialBalance));
+      setInitialBalance(
+        formatNumberInput(Math.round(editingAccount.initialBalance), true)
+      );
       setColor(editingAccount.color);
       setIcon(editingAccount.icon || "wallet");
       setDescription(editingAccount.description || "");
@@ -106,7 +112,7 @@ export function AccountModal({
           name,
           type,
           category,
-          initialBalance: Number(initialBalance) || 0,
+          initialBalance: parseFormattedNumber(initialBalance),
           color,
           icon,
           description,
@@ -273,9 +279,14 @@ export function AccountModal({
                 Saldo Awal (Rp)
               </label>
               <input
-                type="number"
+                type="text"
+                inputMode="numeric"
+                autoComplete="off"
                 value={initialBalance}
-                onChange={(e) => setInitialBalance(e.target.value)}
+                onChange={(e) =>
+                  setInitialBalance(formatNumberInput(e.target.value, true))
+                }
+                placeholder="0"
                 className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs font-semibold font-mono-num outline-none focus:border-[#1D4ED8]"
               />
             </div>

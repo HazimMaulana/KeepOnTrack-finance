@@ -12,5 +12,13 @@ export async function GET(req: Request) {
   const month = searchParams.get("month") || undefined;
 
   const data = await loadBootstrapData(user.id, month);
-  return NextResponse.json(data);
+  return NextResponse.json({
+    user: {
+      id: user.id,
+      name: user.name,
+      username: user.username,
+      avatarColor: user.avatarColor,
+    },
+    ...data,
+  });
 }

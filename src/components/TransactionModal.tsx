@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { X, Loader2 } from "lucide-react";
 import type { AccountItem, CategoryItem, TransactionItem } from "@/types/finance";
+import { formatNumberInput, parseFormattedNumber } from "@/lib/format";
 import { SwipeSheet } from "./SwipeSheet";
 
 interface TransactionModalProps {
@@ -42,7 +43,7 @@ export function TransactionModal({
     setError("");
     if (editingTx) {
       setType(editingTx.type as "INCOME" | "EXPENSE" | "TRANSFER");
-      setAmount(String(editingTx.amount));
+      setAmount(formatNumberInput(Math.round(editingTx.amount)));
       setDate(new Date(editingTx.date).toISOString().slice(0, 10));
       setAccountId(editingTx.accountId);
       setToAccountId(editingTx.toAccountId || "");
@@ -77,7 +78,7 @@ export function TransactionModal({
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
-    const numAmount = Number(amount.replace(/[^\d.]/g, ""));
+    const numAmount = parseFormattedNumber(amount);
     if (!numAmount || numAmount <= 0) {
       setError("Masukkan nominal yang valid");
       return;
@@ -172,12 +173,12 @@ export function TransactionModal({
                 Rp
               </span>
               <input
-                type="number"
+                type="text"
+                inputMode="numeric"
+                autoComplete="off"
                 required
-                min={1}
-                step="any"
                 value={amount}
-                onChange={(e) => setAmount(e.target.value)}
+                onChange={(e) => setAmount(formatNumberInput(e.target.value))}
                 placeholder="0"
                 className="w-full rounded-lg border border-slate-300 bg-white pl-10 pr-3.5 py-2.5 text-lg font-semibold text-[#0B1F4B] font-mono-num outline-none focus:border-[#1D4ED8] focus:ring-2 focus:ring-blue-700/15"
               />

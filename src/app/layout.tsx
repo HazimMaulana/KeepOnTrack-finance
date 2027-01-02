@@ -21,8 +21,11 @@ export const metadata: Metadata = {
     "Aplikasi PWA pencatatan keuangan manual untuk rekening pribadi dan bersama, dilengkapi analisis grafik dan laporan bulanan Excel.",
   manifest: "/manifest.json",
   icons: {
-    icon: "/icons/icon.svg",
-    apple: "/icons/icon.svg",
+    icon: [
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon.svg", type: "image/svg+xml" },
+    ],
+    apple: "/icons/apple-touch-icon.png",
   },
   appleWebApp: {
     capable: true,
