@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { prisma } from "./prisma";
 import { ensureDefaultCategories } from "./default-categories";
 import { formatShortMonthID, getMonthDateRange } from "./format";
@@ -123,20 +124,35 @@ export async function loadBootstrapData(
             orderBy: [{ date: "desc" }, { createdAt: "desc" }],
             take: 200,
           }),
-          prisma.transaction.findMany({
-            where: {
-              accountId: { in: accountIds },
-              type: { in: ["INCOME", "EXPENSE"] },
-              date: { gte: seriesStartDate, lte: currentEnd },
-            },
-            select: {
-              type: true,
-              amount: true,
-              date: true,
-              category: { select: { id: true, name: true, color: true, icon: true } },
-            },
-            orderBy: { date: "asc" },
-          }),
+          // Only the selected month needs daily and category detail.
+          prisma.$queryRaw<Array<{
+            date: Date;
+            type: string;
+            amount: number;
+            count: number;
+            categoryId: string | null;
+            name: string | null;
+            color: string | null;
+          }>>`
+            SELECT totals.*, c.name, c.color
+            FROM (
+              SELECT date_trunc(
+                       CASE WHEN "date" >= (${currentStart}::timestamptz AT TIME ZONE 'UTC') THEN 'day' ELSE 'month' END,
+                       "date"
+                     ) AS "date",
+                     "type",
+                     CASE WHEN "date" >= (${currentStart}::timestamptz AT TIME ZONE 'UTC') THEN "categoryId" END AS "categoryId",
+                     SUM(amount) AS amount, COUNT(*)::int AS count,
+                     MIN("date") AS first_seen
+              FROM "Transaction"
+              WHERE "accountId" IN (${Prisma.join(accountIds)})
+                AND "type" IN ('INCOME', 'EXPENSE')
+                AND "date" BETWEEN (${seriesStartDate}::timestamptz AT TIME ZONE 'UTC') AND (${currentEnd}::timestamptz AT TIME ZONE 'UTC')
+              GROUP BY 1, 2, 3
+            ) totals
+            LEFT JOIN "Category" c ON c.id = totals."categoryId"
+            ORDER BY totals.first_seen
+          `,
         ]);
 
   // Compute balances once (shared between accounts & analytics)
@@ -259,7 +275,7 @@ export async function loadBootstrapData(
   }));
 
   for (const tx of rawAnalyticsTxs) {
-    const txDate = new Date(tx.date);
+    const txDate = tx.date;
     const key = `${txDate.getUTCFullYear()}-${String(txDate.getUTCMonth() + 1).padStart(
       2,
       "0"
@@ -276,30 +292,30 @@ export async function loadBootstrapData(
       if (tx.type === "INCOME") {
         currentIncome += tx.amount;
         if (dailyTrend[dayIndex]) dailyTrend[dayIndex].income += tx.amount;
-        const catId = tx.category?.id || "uncategorized-income";
+        const catId = tx.categoryId || "uncategorized-income";
         const existing = incomeByCat.get(catId) || {
           id: catId,
-          name: tx.category?.name || "Tanpa Kategori",
-          color: tx.category?.color || "#3b82f6",
+          name: tx.name || "Tanpa Kategori",
+          color: tx.color || "#3b82f6",
           amount: 0,
           count: 0,
         };
         existing.amount += tx.amount;
-        existing.count += 1;
+        existing.count += tx.count;
         incomeByCat.set(catId, existing);
       } else if (tx.type === "EXPENSE") {
         currentExpense += tx.amount;
         if (dailyTrend[dayIndex]) dailyTrend[dayIndex].expense += tx.amount;
-        const catId = tx.category?.id || "uncategorized-expense";
+        const catId = tx.categoryId || "uncategorized-expense";
         const existing = expenseByCat.get(catId) || {
           id: catId,
-          name: tx.category?.name || "Tanpa Kategori",
-          color: tx.category?.color || "#64748b",
+          name: tx.name || "Tanpa Kategori",
+          color: tx.color || "#64748b",
           amount: 0,
           count: 0,
         };
         existing.amount += tx.amount;
-        existing.count += 1;
+        existing.count += tx.count;
         expenseByCat.set(catId, existing);
       }
     } else if (txDate >= prevStart && txDate <= prevEnd) {

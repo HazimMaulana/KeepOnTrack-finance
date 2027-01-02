@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import dynamic from "next/dynamic";
+import { DashboardCashflow } from "./DashboardCashflow";
 import {
   ArrowUpRight,
   ArrowDownLeft,
@@ -23,16 +23,6 @@ import type {
 import { formatDateID, formatIDR, ACCOUNT_CATEGORY_LABELS } from "@/lib/format";
 import { CategoryIcon } from "./CategoryIcon";
 import { ProviderLogo } from "./ProviderLogos";
-
-const CashflowChart = dynamic(
-  () => import("./FinanceCharts").then((m) => m.CashflowChart),
-  {
-    ssr: false,
-    loading: () => (
-      <div className="h-[240px] w-full rounded-xl bg-slate-100/80 animate-pulse" />
-    ),
-  }
-);
 
 interface DashboardViewProps {
   accounts: AccountItem[];
@@ -327,12 +317,7 @@ export function DashboardView({
             </button>
           </div>
 
-          <CashflowChart
-            data={analytics?.monthlySeries || []}
-            showNetLine={false}
-            height={240}
-            allowModeSwitch={true}
-          />
+          <DashboardCashflow data={analytics?.monthlySeries ?? []} />
         </section>
 
         {/* Interactive Mini Account Cards */}

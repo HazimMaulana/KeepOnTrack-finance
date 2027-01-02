@@ -1,3 +1,22 @@
+const currencyFormatter = new Intl.NumberFormat("id-ID", {
+  style: "currency",
+  currency: "IDR",
+  maximumFractionDigits: 0,
+});
+const dateFormatter = new Intl.DateTimeFormat("id-ID", {
+  day: "2-digit",
+  month: "short",
+  year: "numeric",
+});
+const monthYearFormatter = new Intl.DateTimeFormat("id-ID", {
+  month: "long",
+  year: "numeric",
+});
+const shortMonthFormatter = new Intl.DateTimeFormat("id-ID", {
+  month: "short",
+  year: "2-digit",
+});
+
 export function formatNumberInput(
   value: string | number,
   allowNegative = false
@@ -35,36 +54,22 @@ export function formatIDR(amount: number, compact = false): string {
       return `${sign}Rp ${(abs / 1_000).toFixed(0)} rb`;
     }
   }
-  return new Intl.NumberFormat("id-ID", {
-    style: "currency",
-    currency: "IDR",
-    maximumFractionDigits: 0,
-  }).format(amount);
+  return currencyFormatter.format(amount);
 }
 
 export function formatDateID(date: string | Date): string {
   const d = typeof date === "string" ? new Date(date) : date;
-  return new Intl.DateTimeFormat("id-ID", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  }).format(d);
+  return dateFormatter.format(d);
 }
 
 export function formatMonthYearID(year: number, month: number): string {
   const d = new Date(year, month - 1, 1);
-  return new Intl.DateTimeFormat("id-ID", {
-    month: "long",
-    year: "numeric",
-  }).format(d);
+  return monthYearFormatter.format(d);
 }
 
 export function formatShortMonthID(year: number, month: number): string {
   const d = new Date(year, month - 1, 1);
-  return new Intl.DateTimeFormat("id-ID", {
-    month: "short",
-    year: "2-digit",
-  }).format(d);
+  return shortMonthFormatter.format(d);
 }
 
 export function getMonthDateRange(year: number, month: number) {

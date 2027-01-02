@@ -159,6 +159,7 @@ export function FinanceApp({
   const [refreshing, setRefreshing] = useState(false);
   const [initialLoaded, setInitialLoaded] = useState(() => Boolean(initialData));
   const [dataVersion, setDataVersion] = useState(0);
+  const pendingLoad = useRef<AbortController | null>(null);
   const bootLoadedRef = useRef(false);
 
   const [txModalOpen, setTxModalOpen] = useState(false);
@@ -192,11 +193,16 @@ export function FinanceApp({
   const loadAllData = useCallback(
     async (monthOverride?: string) => {
       const targetMonth = monthOverride ?? selectedMonth;
+      pendingLoad.current?.abort();
+      const controller = new AbortController();
+      pendingLoad.current = controller;
       setRefreshing(true);
       try {
         const res = await fetch(`/api/bootstrap?month=${targetMonth}`, {
           cache: "no-store",
+          signal: controller.signal,
         });
+        if (controller.signal.aborted) return;
         if (res.status === 401) {
           clearLocalCache();
           setUser(null);
@@ -209,6 +215,7 @@ export function FinanceApp({
         if (!res.ok) return;
 
         const payload: BootstrapPayload & { user?: UserInfo } = await res.json();
+        if (controller.signal.aborted) return;
         const resolvedUser = payload.user ?? user;
         if (payload.user) {
           setUser(payload.user);
@@ -235,8 +242,11 @@ export function FinanceApp({
       } catch {
         // Offline: keep cached data visible
       } finally {
-        setRefreshing(false);
-        setAuthChecked(true);
+        if (pendingLoad.current === controller) {
+          pendingLoad.current = null;
+          setRefreshing(false);
+          setAuthChecked(true);
+        }
       }
     },
     [selectedMonth, user]
@@ -274,6 +284,7 @@ export function FinanceApp({
 
   async function handleLogout() {
     await fetch("/api/auth/logout", { method: "POST" });
+    pendingLoad.current?.abort();
     clearLocalCache();
     setUser(null);
     setAuthChecked(true);
